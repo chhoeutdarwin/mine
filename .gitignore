@@ -1,0 +1,10 @@
+node_modules
+.env
+.env.*
+!.env.example
+*.log
+uploads/*
+!uploads/.gitkeep
+Thumbs.db
+.DS_Store
+.env.example

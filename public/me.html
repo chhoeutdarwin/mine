@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Staff Tracker</title><link rel="icon" href="/logo.svg">
+<style>
+:root{--bg:#eff3f8;--card:#fff;--ink:#0f1b2d;--muted:#63738a;--line:#e1e7ef;--accent:#0d9488;--warn:#d98a06;--bad:#d63a42;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0a1120;--card:#111a2e;--ink:#e8edf6;--muted:#8c99b0;--line:#212f48;--accent:#2dd4bf}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,'Kantumruy Pro','Noto Sans Khmer',sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#0f1b2d;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}header b{flex:1}
+main{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}h2{margin:0 0 10px;font-size:16px}
+button,input,select{font:inherit;color:inherit}input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);margin:4px 0}
+button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:600;cursor:pointer}button.g{background:none;color:#fff;border:1px solid #ffffff55}
+.big{font-size:28px;font-weight:700}.m{color:var(--muted)}.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#0f1b2d;color:#fff;padding:12px;border-radius:10px;display:none}
+</style></head>
+<body>
+<header><b id="who">Staff Tracker</b><button class="g" id="lang">ខ្មែរ</button><button class="g" id="out">Logout</button></header>
+<main>
+ <div class="card"><h2 data-t="today">Today</h2><div class="big" id="state">—</div>
+  <p class="m"><span data-t="in">Check-in</span>: <b id="tin">—</b> · <span data-t="outl">Check-out</span>: <b id="tout">—</b></p>
+  <p class="m" data-t="scan">To check in or out, scan the office QR code with your phone camera.</p></div>
+ <div class="card"><h2 data-t="lv">Request leave</h2>
+  <select id="lt"><option>Annual</option><option>Sick</option><option>Unpaid</option><option>Other</option></select>
+  <input type="date" id="la"><input type="date" id="lb"><input id="lr" maxlength="200" placeholder="Reason">
+  <button id="send" data-t="send">Send request</button></div>
+ <div class="card"><h2 data-t="my">My leave requests</h2><div id="list"></div></div>
+ <div class="card"><h2 data-t="pw">Change password</h2>
+  <input type="password" id="p0" placeholder="Current password" autocomplete="current-password">
+  <input type="password" id="p1" placeholder="New password (8+ characters)" autocomplete="new-password">
+  <button id="pwb" data-t="upd">Update password</button></div>
+</main><div id="msg"></div>
+<script>
+const T={en:{today:'Today',in:'Check-in',outl:'Check-out',scan:'To check in or out, scan the office QR code with your phone camera.',lv:'Request leave',send:'Send request',my:'My leave requests',pw:'Change password',upd:'Update password',Present:'On time',Late:'Late','On Leave':'On leave',Absent:'Absent',Pending:'Not checked in'},
+ km:{today:'ថ្ងៃនេះ',in:'ម៉ោងចូល',outl:'ម៉ោងចេញ',scan:'ដើម្បីចុះវត្តមាន សូមស្កេន QR របស់ការិយាល័យដោយកាមេរ៉ាទូរស័ព្ទ។',lv:'ស្នើសុំច្បាប់',send:'ផ្ញើសំណើ',my:'សំណើច្បាប់របស់ខ្ញុំ',pw:'ប្តូរពាក្យសម្ងាត់',upd:'ធ្វើបច្ចុប្បន្នភាព',Present:'ទាន់ពេល',Late:'យឺត','On Leave':'ឈប់សម្រាក',Absent:'អវត្តមាន',Pending:'មិនទាន់ចុះវត្តមាន'}};
+let lang=localStorage.getItem('st_lang')==='km'?'km':'en';
+const $=s=>document.querySelector(s),t=k=>T[lang][k]||k;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const say=m=>{const e=$('#msg');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',3500)};
+async function api(u,m='GET',b){const r=await fetch(u,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b&&JSON.stringify(b)});
+ if(r.status===401){location.replace('/login.html');throw 0}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Error');return d}
+function lab(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));$('#lang').textContent=lang==='en'?'ខ្មែរ':'EN'}
+async function load(){
+ const [me,att,lv]=await Promise.all([api('/api/me'),api('/api/attendance'),api('/api/leaves')]);
+ if(me.role==='admin')return location.replace('/');
+ $('#who').textContent=me.username;const a=att[0]||{};
+ $('#state').textContent=t(a.state||'Pending');$('#tin').textContent=(a.check_in||'—').slice(0,5);$('#tout').textContent=(a.check_out||'—').slice(0,5);
+ $('#list').innerHTML=lv.map(l=>`<div class="row"><span>${esc(l.leave_type)} · ${esc(l.start_date)} → ${esc(l.end_date)}</span><b>${esc(l.status)}</b></div>`).join('')||'<p class="m">—</p>';
+}
+const tick=()=>load().catch(e=>e&&say(e.message));
+$('#lang').onclick=()=>{lang=lang==='en'?'km':'en';localStorage.setItem('st_lang',lang);lab();tick()};
+$('#out').onclick=()=>api('/api/logout','POST').then(()=>location.replace('/login.html'));
+$('#send').onclick=()=>api('/api/leaves','POST',{leave_type:$('#lt').value,start_date:$('#la').value,end_date:$('#lb').value,reason:$('#lr').value}).then(()=>{say('✓');$('#lr').value='';tick()}).catch(e=>say(e.message));
+$('#pwb').onclick=()=>api('/api/me/password','POST',{current:$('#p0').value,password:$('#p1').value}).then(()=>{say('✓');$('#p0').value=$('#p1').value=''}).catch(e=>say(e.message));
+lab();tick();setInterval(()=>document.hidden||tick(),10000);
+</script></body></html>

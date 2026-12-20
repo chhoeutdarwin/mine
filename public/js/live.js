@@ -1,0 +1,297 @@
+// Phase 1: ភ្ជាប់ design ទៅ database (public/js/live.js)
+"use strict";
+(() => {
+  const RAW = new Map();
+  const TYPES = ['Full-time','Part-time','Contract','Intern'];
+  const SCHED = ['08:00-17:00','09:00-18:00','Shift'];
+  const REL = ['Parent','Spouse','Sibling','Other'];
+  const STATE = { Present:'ok', Late:'late', 'On Leave':'leave', Absent:'absent', Pending:'absent' };
+  const TEXT = ['f-kh','f-en','f-phone','f-pos','f-mail','f-addr','f-nid','f-ec','f-ep','f-dob','f-join'];
+  const safe = s => String(s ?? '').replace(/[<>"]/g, '');
+  let editId = null, last = '', pending = 0;
+  T.en['d-1'] = T.km['d-1'] = '—';
+
+  async function api(url, method = 'GET', body) {
+    const r = await fetch(url, { method, headers: body && { 'Content-Type':'application/json' }, body: body && JSON.stringify(body) });
+    if (r.status === 401) { location.replace('/login.html'); throw new Error('login'); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Error ' + r.status);
+    return data;
+  }
+  const fail = e => e.message !== 'login' && toast('', e.message);
+
+  function badges() {
+    $('#nav .count').textContent = pending;
+    $('#v-dashboard .card-h .chip.late').textContent = pending;
+  }
+
+  async function load(force) {
+    const [dash, list, lv, us, of, pics, mine] = await Promise.all(['/api/dashboard', '/api/v2/employees', '/api/leaves', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary'].map(u => api(u)));
+    const json = JSON.stringify([dash.rows, list, lv, us, of, pics, mine]);
+    if (!force && (json === last || location.hash === '#add' || document.activeElement?.matches('input, select, textarea'))) return;
+    const hm = String(dash.lateAfter).slice(0, 5); // បង្ហាញម៉ោង "យឺត" តាម .env ជំនួសអក្សរ 09:05 ក្នុង design
+    T.en.sLateU = 'after ' + hm; T.km.sLateU = 'ក្រោយម៉ោង ' + hm;
+    T.en.schedHelp = `Check-ins after ${hm} are marked late.`; T.km.schedHelp = `ការចុះវត្តមានក្រោយម៉ោង ${hm} ត្រូវបានកត់ថាយឺត។`;
+    ['sLateU', 'schedHelp'].forEach(k => { const n = $(`[data-i18n="${k}"]`); if (n) n.textContent = t(k); });
+    last = json; pending = dash.pendingLeaves; leaves = lv; users = us; office = of; summary = mine; photoCss(pics);
+    const today = new Map(dash.rows.map(r => [r.id, r]));
+    RAW.clear();
+    E.splice(0, E.length, ...list.map(x => {
+      const t0 = today.get(x.id) || {}, id = 'ST-' + String(x.id).padStart(4, '0');
+      RAW.set(id, x);
+      return { id, kh: safe(x.name_kh || x.name), en: safe(x.name), pos: [safe(x.position), safe(x.position)],
+        d: x.department_id ? x.department_id - 1 : -1, ph: safe(x.phone) || '—', j: x.join_date || '—',
+        s: STATE[t0.state] || 'absent', i: t0.check_in ? t0.check_in.slice(0, 5) : '—',
+        o: t0.check_out ? t0.check_out.slice(0, 5) : '—', c: 'c' + (1 + x.id % 6) + (photos.has(x.id) ? ' ph-' + x.id : '') };
+    }));
+    ACC.length = 0;
+    fillProfile(); renderAll(); badges();
+    [$('#profAv'), $('.me .av')].forEach(n => show(n, me.employeeId));
+  }
+
+  function resetForm(x) {
+    const v = x || {};
+    const vals = [v.name_kh, v.name, v.phone, v.position, v.email, v.address, v.national_id,
+      v.emergency_name, v.emergency_phone, v.dob, v.join_date || new Date().toLocaleDateString('en-CA')];
+    TEXT.forEach((id, i) => { $('#' + id).value = vals[i] || ''; });
+    $('#f-dept').value = v.department_id ? String(v.department_id - 1) : '';
+    $$('input[name=g]')[v.gender === 'F' ? 1 : 0].checked = true;
+    $('#f-type').selectedIndex = Math.max(0, TYPES.indexOf(v.employment_type));
+    $$('input[name=s]')[Math.max(0, SCHED.indexOf(v.work_schedule))].checked = true;
+    $('#f-er').selectedIndex = Math.max(0, REL.indexOf(v.emergency_relation));
+    $('#f-id').value = $('#pvId').textContent = x ? 'ST-' + String(x.id).padStart(4, '0') : '—';
+    formPhoto = null;
+    [$('#addAv'), $('#pvAv')].forEach(n => { n.innerHTML = ''; show(n, x ? x.id : 0); });
+    renderAdd();
+  }
+
+  $('#saveEmp').onclick = async () => {
+    const miss = REQ.find(([id]) => !$('#' + id).value.trim());
+    if (miss) { toast('missing'); $('#' + miss[0]).focus(); return; }
+    const val = id => $('#' + id).value;
+    const body = { name: val('f-en'), name_kh: val('f-kh'), phone: val('f-phone'), position: val('f-pos'),
+      email: val('f-mail'), address: val('f-addr'), national_id: val('f-nid'), dob: val('f-dob'),
+      join_date: val('f-join'), department_id: Number(val('f-dept')) + 1,
+      gender: $$('input[name=g]')[1].checked ? 'F' : 'M',
+      employment_type: TYPES[$('#f-type').selectedIndex],
+      work_schedule: SCHED[$$('input[name=s]').findIndex(r => r.checked)],
+      emergency_name: val('f-ec'), emergency_phone: val('f-ep'), emergency_relation: REL[$('#f-er').selectedIndex] };
+    $('#saveEmp').disabled = true;
+    try {
+      const saved = await api('/api/v2/employees' + (editId ? '/' + editId : ''), editId ? 'PUT' : 'POST', body);
+      const empId = editId || saved.id;
+      if (formPhoto !== null && (formPhoto || editId)) await sendPhoto(empId, formPhoto).catch(fail);
+      editId = null; resetForm(); go('team'); await load(true); toast('', 'Saved');
+    } catch (e) { fail(e); }
+    $('#saveEmp').disabled = false;
+  };
+
+  $('#delOk').onclick = async () => {
+    const x = RAW.get($('#delOk').dataset.id);
+    closeM();
+    if (!x) return;
+    try { await api('/api/employees/' + x.id, 'DELETE'); await load(true); toast('', 'Deleted'); }
+    catch (e) { fail(e); }
+  };
+
+  // ប៊ូតុង Add និង Edit
+  document.addEventListener('click', ev => {
+    if (ev.target.closest('[data-go="add"]')) { editId = null; resetForm(); }
+    const b = ev.target.closest('#empRows [data-view]');
+    if (b && b.previousElementSibling) { // ប៊ូតុងទី២ = Edit
+      ev.stopPropagation();
+      const x = RAW.get(b.parentElement.querySelector('[data-del]').dataset.del);
+      editId = x.id; resetForm(x); go('add');
+    }
+  }, true);
+
+  let leaves = [], users = [], office = {}, me = {}, summary = null;
+  const code = id => 'ST-' + String(id).padStart(4, '0');
+  const emp = id => E.find(e => e.id === code(id));
+  const L = (en, km) => lang === 'km' ? km : en;
+  const b = (act, id, text, ghost) => `<button class="btn sm ${ghost ? 'ghost' : ''}" data-x="${act}" data-id="${id}">${text}</button>`;
+  const card = html => `<div class="card card-b" style="overflow-x:auto">${html}</div>`;
+  const run = async (fn) => { try { await fn(); await load(true); toast('', L('Done', 'រួចរាល់')); } catch (e) { fail(e); } };
+
+  function drawLeave() {
+    const row = l => `<tr><td>${safe(l.name)}</td><td>${safe(l.leave_type)}</td><td>${l.start_date} → ${l.end_date}</td><td>${safe(l.reason)}</td><td>${l.status}</td>
+      <td>${l.status === 'Pending' ? b('approve', l.id, t('approve')) + ' ' + b('reject', l.id, t('reject'), 1) : ''}</td></tr>`;
+    $('#v-leave').innerHTML = card(`<div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select class="sel" id="lv-e">${E.map(e => `<option value="${Number(e.id.slice(3))}">${e.en}</option>`).join('')}</select>
+      <select class="sel" id="lv-t">${['Annual','Sick','Unpaid','Other'].map(x => `<option>${x}</option>`).join('')}</select>
+      <input class="inp" style="width:160px" type="date" id="lv-a"><input class="inp" style="width:160px" type="date" id="lv-b">
+      <input class="inp" style="width:220px" id="lv-r" placeholder="${L('Reason', 'មូលហេតុ')}">${b('leave', 0, L('Request leave', 'ស្នើសុំច្បាប់'))}</div>`)
+      + card(`<table><tbody>${leaves.map(row).join('') || '<tr><td>—</td></tr>'}</tbody></table>`);
+    $('#leaveList').innerHTML = leaves.filter(l => l.status === 'Pending').map(l =>
+      `<div class="it"><b>${safe(l.name)}</b><span>${l.start_date}</span><span class="t">${b('approve', l.id, t('approve'))} ${b('reject', l.id, t('reject'), 1)}</span></div>`).join('');
+  }
+
+  function drawQR() {
+    $('#v-qr').innerHTML = card(`<div style="max-width:260px;background:#fff">${office.svg || ''}</div><p>${safe(office.warn)}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${['lat','lng','radius'].map(k =>
+        `<input class="inp" style="width:150px" id="of-${k}" placeholder="${k}" value="${office[k] ?? ''}">`).join('')}
+      ${b('here', 0, L('Use my location', 'ប្រើទីតាំងខ្ញុំ'), 1)}${b('office', 0, L('Save', 'រក្សាទុក'))}${b('newqr', 0, L('New QR code', 'QR ថ្មី'), 1)}</div>`);
+  }
+
+  renderAcc = () => {
+    const q = accQ.toLowerCase();
+    $('#accRows').innerHTML = users.filter(u => (accF === 'all' || u.role === accF) && u.username.toLowerCase().includes(q)).map(u => {
+      const e = emp(u.employee_id);
+      return `<tr><td><b>${safe(u.username)}</b></td><td>${u.role}</td><td>${e ? e.en : '—'}</td><td>${u.last_login_at || '—'}</td><td>${u.status}</td>
+        <td class="r">${u.status === 'locked' ? b('unlock', u.id, t('unlock')) : ''} ${b('reset', u.id, t('reset'), 1)} ${u.id === me.id ? '' : b('deluser', u.id, t('delOk'), 1)}</td></tr>`;
+    }).join('');
+    $('#accCount').textContent = users.length;
+    $('#a-emp').innerHTML = E.map(e => [Number(e.id.slice(3)), e]).filter(([id]) => !users.some(u => u.employee_id === id))
+      .map(([id, e]) => `<option value="${id}">${e.en}</option>`).join('');
+    const nums = [users.length, users.filter(u => u.role === 'admin').length, users.filter(u => u.last_login_at).length, users.filter(u => u.status === 'locked').length];
+    $$('#v-accounts .mini-stats .num b').forEach((n, i) => { n.textContent = nums[i]; });
+  };
+
+  // ----- រូបថត -----
+  let photos = new Map(), formPhoto = null;
+  const css = document.head.appendChild(document.createElement('style'));
+  const photoCss = list => {
+    photos = new Map(list.map(p => [p.id, p.photo_path]));
+    css.textContent = list.map(p => `.av.ph-${p.id}{background:url("/api/v2/employees/${p.id}/photo?v=${encodeURIComponent(p.photo_path)}") center/cover !important;color:transparent !important}`).join('');
+  };
+  const show = (node, id) => { node.className = node.className.replace(/ ph-\d+/g, '') + (photos.has(id) ? ' ph-' + id : ''); if (photos.has(id)) node.innerHTML = ''; };
+  async function sendPhoto(id, data) { // data: '' = លុប, data URL = ថ្មី
+    const url = `/api/v2/employees/${id}/photo`;
+    if (data === '') return api(url, 'DELETE');
+    const blob = await (await fetch(data)).blob();
+    const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Upload failed');
+  }
+  $('#savePhoto').addEventListener('click', () => {
+    if (pendingPhoto === null) return;
+    const data = pendingPhoto;
+    if (photoTarget === 'add') {
+      formPhoto = data;
+      [$('#addAv'), $('#pvAv')].forEach(n => show(n, 0));
+    } else if (me.employeeId) run(async () => {
+      await sendPhoto(me.employeeId, data);
+      [$('#profAv'), $('.me .av')].forEach(n => { n.innerHTML = 'A'; });
+    });
+  });
+
+  // ----- Profile: ព័ត៌មានពិតរបស់ខ្លួន -----
+  function drawProfile() {
+    const x = summary && summary.employee;
+    if (!x) return;
+    const name = lang === 'km' ? (x.name_kh || x.name) : x.name;
+    T.en.meName = x.name; T.km.meName = x.name_kh || x.name;
+    $('.me b').textContent = name;
+    $('#profName').textContent = name;
+    $('#profSub').textContent = [x.position, code(x.id)].filter(Boolean).join(' · ');
+    $('#v-profile .chip.plain').style.display = 'none';
+    const dd = $$('#p-work dd');
+    [code(x.id), x.position, lang === 'km' ? x.dept_kh : x.dept_en, '—', x.employment_type, x.join_date, x.work_schedule, '—']
+      .forEach((v, i) => { if (dd[i]) dd[i].textContent = v || '—'; });
+
+    const today = new Date(), y = today.getFullYear(), m = today.getMonth();
+    const ymd = d => d.toLocaleDateString('en-CA');
+    const seen = new Map(summary.days.map(d => [d.date, d.late]));
+    const off = new Set();
+    summary.leave.forEach(l => {
+      for (let d = new Date(l.start_date + 'T00:00'); d <= new Date(l.end_date + 'T00:00'); d.setDate(d.getDate() + 1)) off.add(ymd(d));
+    });
+    let working = 0, ok = 0, late = 0;
+    const cells = Array((new Date(y, m, 1).getDay() + 6) % 7).fill('n');
+    for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+      const dt = new Date(y, m, d), key = ymd(dt);
+      let c = '';
+      if (seen.has(key)) { c = seen.get(key) ? 'l' : 'ok'; if (seen.get(key)) late++; else ok++; }
+      else if (off.has(key)) c = 'v';
+      if (dt.getDay() % 6 !== 0 && dt <= today && !off.has(key)) working++;
+      cells.push(c);
+    }
+    const rate = working ? Math.min(100, Math.round((ok + late) / working * 100)) : 0;
+    const unit = `<span style="font-weight:400;color:var(--muted)">${t('days')}</span>`;
+    const rows = $$('#v-profile .lv')[0].querySelectorAll('.row');
+    rows[0].querySelector('b').textContent = rate + '%';
+    rows[0].querySelector('.meter i').style.width = rate + '%';
+    rows[1].querySelector('b').innerHTML = `${ok} ${unit}`;
+    rows[2].querySelector('b').innerHTML = `${late} ${unit}`;
+    const wk = lang === 'km' ? T.km.dow : T.en.dow;
+    $('#miniCal').innerHTML = wk.map(d => `<span class="help" style="text-align:center;font-size:11px">${d}</span>`).join('')
+      + cells.map(c => `<i class="${c}"></i>`).join('');
+
+    const used = { Annual: 0, Sick: 0, Other: 0 };
+    summary.leave.forEach(l => {
+      const n = Math.round((new Date(l.end_date) - new Date(l.start_date)) / 864e5) + 1;
+      used[l.leave_type === 'Annual' || l.leave_type === 'Sick' ? l.leave_type : 'Other'] += n;
+    });
+    const box = $$('#v-profile .lv')[1].querySelectorAll('.row');
+    [[t('annual'), used.Annual], [t('sick'), used.Sick], [L('Other leave', 'ច្បាប់ផ្សេងៗ'), used.Other]].forEach(([label, n], i) => {
+      box[i].querySelector('span').textContent = label;
+      box[i].querySelector('b').textContent = `${n} ${L('days used', 'ថ្ងៃបានប្រើ')}`;
+      box[i].querySelector('.meter').style.display = 'none';
+    });
+  }
+
+  const base = renderAll;
+  renderAll = () => { base(); drawLeave(); drawQR(); renderAcc(); drawProfile(); };
+
+  const actions = {
+    in: id => run(() => api(`/api/attendance/${Number(id.slice(3))}/check-in`, 'POST')),
+    out: id => run(() => api(`/api/attendance/${Number(id.slice(3))}/check-out`, 'POST')),
+    approve: id => run(() => api(`/api/leaves/${id}/approve`, 'POST')),
+    reject: id => run(() => api(`/api/leaves/${id}/reject`, 'POST')),
+    leave: () => run(() => api('/api/leaves', 'POST', { employee_id: $('#lv-e').value, leave_type: $('#lv-t').value,
+      start_date: $('#lv-a').value, end_date: $('#lv-b').value, reason: $('#lv-r').value })),
+    unlock: id => run(() => api(`/api/v2/users/${id}/unlock`, 'POST')),
+    reset: id => { const password = prompt(L('New password (8+ characters)', 'ពាក្យសម្ងាត់ថ្មី (៨ តួឡើងទៅ)'));
+      if (password) run(() => api(`/api/users/${id}/reset-password`, 'POST', { password })); },
+    deluser: id => confirm(L('Delete this account?', 'លុបគណនីនេះ?')) && run(() => api('/api/users/' + id, 'DELETE')),
+    office: () => run(() => api('/api/office', 'PUT', { lat: $('#of-lat').value, lng: $('#of-lng').value, radius: $('#of-radius').value })),
+    here: () => navigator.geolocation.getCurrentPosition(p => { $('#of-lat').value = p.coords.latitude; $('#of-lng').value = p.coords.longitude; }, e => toast('', e.message)),
+    newqr: () => confirm(L('Old QR codes will stop working. Continue?', 'QR ចាស់នឹងលែងដំណើរការ។ បន្ត?')) && run(() => api('/api/office/qr/regenerate', 'POST')),
+  };
+
+  window.addEventListener('click', ev => {
+    const hit = ev.target.closest('[data-x], [data-act]:not([data-act="csv"]), #accOk, #pwSave, #editSave, .bell');
+    if (!hit) return;
+    ev.stopPropagation(); ev.preventDefault();
+    const act = hit.dataset.x || hit.dataset.act;
+    if (act) return actions[act]?.(hit.dataset.id);
+    if (hit.id === 'accOk') run(async () => { await api('/api/users', 'POST', { username: $('#a-user').value.trim(),
+      password: $('#a-pw').value, role: $('#a-role').selectedIndex ? 'admin' : 'employee', employee_id: $('#a-emp').value }); closeM(); });
+    else if (hit.id === 'pwSave') {
+      if ($('#s-new').value !== $('#s-con').value) return toast('pwMis');
+      run(() => api('/api/me/password', 'POST', { current: $('#s-cur').value, password: $('#s-new').value }));
+    } else if (hit.id === 'editSave') {
+      const x = RAW.get(code(me.employeeId));
+      if (x) run(async () => { await api('/api/v2/employees/' + x.id, 'PUT', { ...x, name: $('#p-en').value, name_kh: $('#p-kh').value,
+        email: $('#p-mail').value, phone: $('#p-phone').value, dob: $('#p-dob').value, address: $('#p-addr').value,
+        national_id: $('#p-nid').value }); setEdit(false); });
+    } else if (hit.classList.contains('bell')) toast('', L(`${pending} pending leave request(s)`, `សំណើច្បាប់រង់ចាំ ${pending}`));
+    else toast('', L('Not available yet', 'មិនទាន់មាន'));
+  }, true);
+
+  function fillProfile() {
+    const x = RAW.get(code(me.employeeId));
+    if (!x || !$('#editBar').hidden) return;
+    [['kh', x.name_kh], ['en', x.name], ['mail', x.email], ['phone', x.phone], ['dob', x.dob], ['addr', x.address], ['nid', x.national_id]]
+      .forEach(([k, v]) => { $('#p-' + k).value = v || ''; });
+  }
+
+  $('#p-nid').classList.add('pf'); // ឲ្យវាលលេខអត្តសញ្ញាណប័ណ្ណកែបានពេល Edit profile
+  const out = $('.me .out'), btn = out.cloneNode(true);
+  btn.onclick = () => api('/api/logout', 'POST').then(() => location.replace('/login.html')).catch(fail);
+  out.replaceWith(btn);
+
+  // មិនទាន់គាំទ្រ៖ រូបថត, manager, account ក្នុងទម្រង់បន្ថែម
+  ['#f-mgr', '#mkAcc'].forEach(s => {
+    const box = $(s).closest(s === '#f-mgr' ? '.fld' : '.card'); if (box) box.style.display = 'none';
+  });
+
+  ['st-data-v1', 'st-data-v2'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } });
+  api('/api/me').then(user => {
+    me = user;
+    $('.me b').textContent = me.username;
+    if (me.role !== 'admin') return location.replace('/me.html');
+    const tick = () => document.hidden || load().catch(fail);
+    load(true).catch(fail);
+    setInterval(tick, 10000); // real-time: ពិនិត្យរៀងរាល់ ១០ វិនាទី
+  }).catch(fail);
+})();

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1b2d">
+  <title>Sign in · Staff Tracker</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <section class="auth-card" aria-labelledby="loginTitle">
+      <a class="auth-brand" href="/" aria-label="Staff Tracker home">
+        <img src="/logo.svg" width="42" height="42" alt="">
+        <span>Staff Tracker</span>
+      </a>
+      <h1 id="loginTitle">Sign in</h1>
+      <p class="auth-subtitle" id="loginSubtitle">Use your work account to continue.</p>
+      <div id="loginError" class="auth-message error" role="alert" hidden></div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" required autocomplete="username" autocapitalize="none">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <button id="loginButton" class="btn auth-submit" type="submit">Sign in</button>
+      </form>
+      <button id="languageButton" class="auth-language" type="button" aria-label="Switch language">ខ្មែរ</button>
+    </section>
+  </main>
+  <script src="/js/config.js"></script>
+  <script>
+    const words = {
+      en: { title:'Sign in', subtitle:'Use your work account to continue.', username:'Username', password:'Password', submit:'Sign in', busy:'Signing in…', language:'ខ្មែរ', required:'Enter your username and password.', network:'Could not connect to the server. Check your connection and try again.' },
+      km: { title:'ចូលគណនី', subtitle:'ប្រើគណនីការងាររបស់អ្នកដើម្បីបន្ត។', username:'ឈ្មោះអ្នកប្រើ', password:'ពាក្យសម្ងាត់', submit:'ចូល', busy:'កំពុងចូល…', language:'English', required:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។' }
+    };
+    const language = localStorage.getItem('st_lang') === 'km' ? 'km' : 'en';
+    const params = new URLSearchParams(location.search);
+    const target = params.get('next');
+    const next = target && target.startsWith('/') && !target.startsWith('//') && !target.includes('\\') ? target : '/';
+    let lang = language;
+    document.documentElement.dataset.theme = localStorage.getItem('st_theme') || 'light';
+    function setLanguage(value) {
+      lang = value;
+      localStorage.setItem('st_lang', lang);
+      document.documentElement.lang = lang;
+      document.getElementById('loginTitle').textContent = words[lang].title;
+      document.getElementById('loginSubtitle').textContent = words[lang].subtitle;
+      document.querySelector('label[for="username"]').textContent = words[lang].username;
+      document.querySelector('label[for="password"]').textContent = words[lang].password;
+      document.getElementById('loginButton').textContent = words[lang].submit;
+      document.getElementById('languageButton').textContent = words[lang].language;
+    }
+    document.getElementById('languageButton').addEventListener('click', () => setLanguage(lang === 'en' ? 'km' : 'en'));
+    setLanguage(lang);
+
+    (async function redirectIfSignedIn() {
+      try {
+        const response = await fetch(CONFIG.api.me, { credentials:'same-origin' });
+        if (response.ok) location.replace(next);
+        else if (response.status !== 401) throw new Error(words[lang].network);
+      } catch {
+        document.getElementById('loginError').textContent = words[lang].network;
+        document.getElementById('loginError').hidden = false;
+      }
+    })();
+
+    document.getElementById('loginForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = document.getElementById('loginButton');
+      const error = document.getElementById('loginError');
+      error.hidden = true;
+      button.disabled = true;
+      button.textContent = words[lang].busy;
+      try {
+        const response = await fetch(CONFIG.api.login, {
+          method:'POST',
+          credentials:'same-origin',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || words[lang].required);
+        location.replace(next);
+      } catch (err) {
+        error.textContent = err instanceof TypeError ? words[lang].network : err.message;
+        error.hidden = false;
+      } finally {
+        button.disabled = false;
+        button.textContent = words[lang].submit;
+      }
+    });
+  </script>
+</body>
+</html>

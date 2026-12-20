@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="title">
+  <title id="title">Staff Tracker</title>
+  <rect width="48" height="48" rx="13" fill="#0d9488"/>
+  <path d="m13 24 7 7 16-17" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+</svg>

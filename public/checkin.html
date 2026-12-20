@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1b2d">
+  <title>Office check-in · Staff Tracker</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <section class="auth-card checkin-card" aria-labelledby="checkinTitle">
+      <a class="auth-brand" href="/" aria-label="Staff Tracker home">
+        <img src="/logo.svg" width="42" height="42" alt="">
+        <span>Staff Tracker</span>
+      </a>
+      <h1 id="checkinTitle">Office check-in</h1>
+      <p id="checkinSubtitle" class="auth-subtitle">Confirm your attendance from the office.</p>
+      <p id="employeeName" class="checkin-name" hidden></p>
+      <div id="checkinMessage" class="auth-message" role="status" aria-live="polite" hidden></div>
+      <div class="checkin-actions">
+        <button id="checkInButton" class="btn auth-submit" type="button">Check in</button>
+        <button id="checkOutButton" class="btn ghost auth-submit" type="button">Check out</button>
+      </div>
+      <p id="locationNote" class="auth-note">Allow location access when prompted. Your location is used only to verify that you are near the office.</p>
+      <a class="auth-back" href="/">Back to Staff Tracker</a>
+      <button id="languageButton" class="auth-language" type="button">ខ្មែរ</button>
+    </section>
+  </main>
+  <script src="/js/config.js"></script>
+  <script>
+    const copy = {
+      en: {
+        title:'Office check-in', subtitle:'Confirm your attendance from the office.', in:'Check in', out:'Check out',
+        note:'Allow location access when prompted. Your location is used only to verify that you are near the office.',
+        back:'Back to Staff Tracker', language:'ខ្មែរ', noQr:'No office QR token was found. Scan the current QR code displayed at your office.', loading:'Checking your session…',
+        noGeo:'This device cannot provide location. Enable location services and try again.', insecure:'Location access requires HTTPS or localhost.',
+        locating:'Getting your location…', successIn:'Check-in recorded.', successOut:'Check-out recorded.',
+        generic:'Could not complete attendance. Try again or ask an administrator for help.', network:'Could not connect to the server.',
+        outside:'Your location could not be verified. Move closer to the office and try again.'
+      },
+      km: {
+        title:'ចុះវត្តមានការិយាល័យ', subtitle:'បញ្ជាក់វត្តមានរបស់អ្នកនៅការិយាល័យ។', in:'ចុះចូល', out:'ចុះចេញ',
+        note:'អនុញ្ញាតឱ្យប្រើទីតាំងនៅពេលស្នើសុំ។ ទីតាំងប្រើសម្រាប់ផ្ទៀងផ្ទាត់ថាអ្នកនៅជិតការិយាល័យប៉ុណ្ណោះ។',
+        back:'ត្រឡប់ទៅ Staff Tracker', language:'English', noQr:'រកមិនឃើញ QR ការិយាល័យទេ។ សូមស្កេន QR បច្ចុប្បន្នដែលបង្ហាញនៅការិយាល័យ។', loading:'កំពុងពិនិត្យវគ្គចូល…',
+        noGeo:'ឧបករណ៍នេះមិនអាចផ្តល់ទីតាំងបានទេ។ សូមបើកសេវាទីតាំង ហើយព្យាយាមម្ដងទៀត។', insecure:'ការប្រើទីតាំងត្រូវការ HTTPS ឬ localhost។',
+        locating:'កំពុងទទួលទីតាំង…', successIn:'បានកត់ត្រាចុះចូល។', successOut:'បានកត់ត្រាចុះចេញ។',
+        generic:'មិនអាចកត់ត្រាវត្តមានបានទេ។ សូមព្យាយាមម្ដងទៀត ឬទាក់ទងអ្នកគ្រប់គ្រង។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ.',
+        outside:'មិនអាចផ្ទៀងផ្ទាត់ទីតាំងបានទេ។ សូមចូលទៅជិតការិយាល័យ ហើយព្យាយាមម្ដងទៀត។'
+      }
+    };
+    const params = new URLSearchParams(location.search);
+    const token = params.get('t') || '';
+    let lang = localStorage.getItem('st_lang') === 'km' ? 'km' : 'en';
+    let sessionReady = false;
+    document.documentElement.dataset.theme = localStorage.getItem('st_theme') || 'light';
+    const message = document.getElementById('checkinMessage');
+    const buttons = [document.getElementById('checkInButton'), document.getElementById('checkOutButton')];
+    function show(text, type='') {
+      message.textContent = text;
+      message.className = 'auth-message' + (type ? ' '+type : '');
+      message.hidden = false;
+      message.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    }
+    function setLanguage(value) {
+      lang = value;
+      localStorage.setItem('st_lang', lang);
+      document.documentElement.lang = lang;
+      const w = copy[lang];
+      document.getElementById('checkinTitle').textContent = w.title;
+      document.getElementById('checkinSubtitle').textContent = w.subtitle;
+      buttons[0].textContent = w.in; buttons[1].textContent = w.out;
+      document.getElementById('locationNote').textContent = w.note;
+      document.querySelector('.auth-back').textContent = w.back;
+      document.getElementById('languageButton').textContent = w.language;
+      if (!token) show(w.noQr, 'error');
+    }
+    document.getElementById('languageButton').addEventListener('click', () => setLanguage(lang === 'en' ? 'km' : 'en'));
+
+    (async function initialize() {
+      setLanguage(lang);
+      if (!token) { buttons.forEach(button => button.disabled = true); return; }
+      show(copy[lang].loading);
+      try {
+        const response = await fetch(CONFIG.api.me, { credentials:'same-origin' });
+        if (response.status === 401) {
+          const next = location.pathname + location.search;
+          location.replace(CONFIG.loginPath+'?next='+encodeURIComponent(next));
+          return;
+        }
+        const user = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(user.error || copy[lang].generic);
+        if (user.role !== 'employee' || !user.employeeId) {
+          show(copy[lang].generic, 'error');
+          buttons.forEach(button => button.disabled = true);
+          return;
+        }
+        document.getElementById('employeeName').textContent = user.username;
+        document.getElementById('employeeName').hidden = false;
+        sessionReady = true;
+        show(copy[lang].note);
+      } catch (err) {
+        show(err instanceof TypeError ? copy[lang].network : err.message, 'error');
+        buttons.forEach(button => button.disabled = true);
+      }
+    })();
+
+    function getPosition() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) return reject(new Error(copy[lang].noGeo));
+        if (!window.isSecureContext) return reject(new Error(copy[lang].insecure));
+        navigator.geolocation.getCurrentPosition(
+          position => resolve(position),
+          error => reject(new Error(error.code === 1 ? copy[lang].noGeo : copy[lang].outside)),
+          { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
+        );
+      });
+    }
+    async function record(action) {
+      if (!sessionReady) return;
+      buttons.forEach(button => button.disabled = true);
+      show(copy[lang].locating);
+      try {
+        const position = await getPosition();
+        const response = await fetch(CONFIG.api.scan, {
+          method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            token, action, lat:position.coords.latitude, lng:position.coords.longitude,
+            accuracy:position.coords.accuracy
+          })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          const next = location.pathname + location.search;
+          location.replace(CONFIG.loginPath+'?next='+encodeURIComponent(next));
+          return;
+        }
+        if (!response.ok) throw new Error(result.error || copy[lang].generic);
+        show(action === 'in' ? copy[lang].successIn : copy[lang].successOut, 'success');
+      } catch (err) {
+        show(err instanceof TypeError ? copy[lang].network : err.message, 'error');
+      } finally {
+        if (sessionReady) buttons.forEach(button => button.disabled = false);
+      }
+    }
+    buttons[0].addEventListener('click', () => record('in'));
+    buttons[1].addEventListener('click', () => record('out'));
+  </script>
+</body>
+</html>

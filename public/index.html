@@ -1,0 +1,1218 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Staff Tracker redesign</title>
+
+<meta name="claude:search" content="Interactive UI design preview of a Staff Tracker HR dashboard with navy sidebar and teal accent. Four screens: dashboard with calendar, add employee form, account management, and employee profile with photo upload. Switch between Khmer and English, light and dark mode. Resembles an HR attendance admin panel.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" type="image/png" href="./assets/logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: fixed navy sidebar + scrolling workspace; cards on a soft cool-grey ground; teal is the only accent */
+:root{
+  --font:'Kantumruy Pro','Noto Sans Khmer',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --bg:#eff3f8; --bg-glow:rgba(13,148,136,.08); --card:#ffffff; --soft:#f5f8fb; --line:#e1e7ef; --line-strong:#c9d3e0;
+  --ink:#0f1b2d; --ink2:#2f3e55; --muted:#63738a;
+  --accent:#0d9488; --accent-hover:#0b7f75; --accent-soft:#dff4f1; --accent-ink:#0a6b62; --on-accent:#ffffff;
+  --ok-soft:#dff4f1; --ok-ink:#0a6b62;
+  --warn:#d98a06; --warn-soft:#fdf1d3; --warn-ink:#8a5a00;
+  --danger:#d63a42; --danger-soft:#fde8e8; --danger-ink:#a32126;
+  --info-soft:#e7edf5; --info-ink:#44556d;
+  --nav:#0f1b2d; --nav-ink:#aebbd0; --nav-hover:rgba(255,255,255,.06); --nav-active:rgba(45,212,191,.14); --nav-line:rgba(255,255,255,.08); --nav-accent:#5eead4;
+  --shadow-sm:0 1px 2px rgba(15,27,45,.05);
+  --shadow:0 1px 2px rgba(15,27,45,.04),0 6px 20px -8px rgba(15,27,45,.12);
+  --shadow-lg:0 24px 60px -16px rgba(15,27,45,.35);
+  --scrim:rgba(8,15,28,.55);
+  --r:12px; --r-sm:8px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a1120; --bg-glow:rgba(45,212,191,.06); --card:#111a2e; --soft:#16213a; --line:#212f48; --line-strong:#2e405f;
+  --ink:#e8edf6; --ink2:#c3cddd; --muted:#8c99b0;
+  --accent:#2dd4bf; --accent-hover:#5eead4; --accent-soft:rgba(45,212,191,.14); --accent-ink:#5eead4; --on-accent:#06201d;
+  --ok-soft:rgba(45,212,191,.14); --ok-ink:#5eead4;
+  --warn:#fbbf24; --warn-soft:rgba(251,191,36,.15); --warn-ink:#fcd34d;
+  --danger:#f2686d; --danger-soft:rgba(242,104,109,.16); --danger-ink:#ff9a9e;
+  --info-soft:rgba(148,163,184,.16); --info-ink:#b6c2d6;
+  --nav:#0c1424; --nav-ink:#98a6bf; --nav-line:rgba(255,255,255,.06);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 24px -10px rgba(0,0,0,.55);
+  --scrim:rgba(2,6,14,.65); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a1120; --bg-glow:rgba(45,212,191,.06); --card:#111a2e; --soft:#16213a; --line:#212f48; --line-strong:#2e405f;
+  --ink:#e8edf6; --ink2:#c3cddd; --muted:#8c99b0;
+  --accent:#2dd4bf; --accent-hover:#5eead4; --accent-soft:rgba(45,212,191,.14); --accent-ink:#5eead4; --on-accent:#06201d;
+  --ok-soft:rgba(45,212,191,.14); --ok-ink:#5eead4;
+  --warn:#fbbf24; --warn-soft:rgba(251,191,36,.15); --warn-ink:#fcd34d;
+  --danger:#f2686d; --danger-soft:rgba(242,104,109,.16); --danger-ink:#ff9a9e;
+  --info-soft:rgba(148,163,184,.16); --info-ink:#b6c2d6;
+  --nav:#0c1424; --nav-ink:#98a6bf; --nav-line:rgba(255,255,255,.06);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 24px -10px rgba(0,0,0,.55);
+  --scrim:rgba(2,6,14,.65); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font-family:var(--font);font-size:14px;line-height:1.55;color:var(--ink);
+  background:radial-gradient(900px 420px at 88% -8%,var(--bg-glow),transparent 70%),var(--bg);background-color:var(--bg);
+  padding-left:0;padding-right:0;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4,p{margin:0}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.sm{width:15px;height:15px}.ico.lg{width:22px;height:22px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100%}
+.sidebar{position:sticky;top:0;height:100vh;height:100dvh;background:var(--nav);color:var(--nav-ink);display:flex;flex-direction:column;padding:20px 14px 14px;z-index:40}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 8px 22px;color:#fff;font-weight:700;font-size:16px;letter-spacing:.1px}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:#0d9488;display:grid;place-items:center;color:#fff}
+.brand small{display:block;font-weight:500;font-size:11.5px;color:var(--nav-ink);margin-top:-2px}
+.nav-label{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#6f7f9a;padding:12px 12px 6px;font-weight:600}
+.nav{display:flex;flex-direction:column;gap:2px;overflow:auto}
+.nav a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;color:var(--nav-ink);text-decoration:none;font-weight:500;position:relative;border:0;background:none;width:100%;text-align:left}
+.nav a:hover{background:var(--nav-hover);color:#fff}
+.nav a.active{background:var(--nav-active);color:#fff}
+.nav a.active::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--nav-accent)}
+.nav a.active .ico{color:var(--nav-accent)}
+.nav .count{margin-left:auto;font-size:11.5px;font-weight:600;background:rgba(255,255,255,.1);color:#dbe4f2;padding:1px 8px;border-radius:99px}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.preview-note{font-size:12px;line-height:1.45;color:#8d9bb4;border:1px dashed var(--nav-line);border-radius:10px;padding:10px 12px}
+.preview-note b{color:#d3dcea;font-weight:600}
+.me{display:flex;align-items:center;gap:10px;padding:10px;border-top:1px solid var(--nav-line);margin-top:2px}
+.me b{display:block;color:#fff;font-weight:600;font-size:13.5px;line-height:1.3}
+.me small{font-size:12px;color:var(--nav-ink)}
+.me .out{margin-left:auto;background:none;border:0;color:var(--nav-ink);padding:6px;border-radius:8px}
+.me .out:hover{background:var(--nav-hover);color:#fff}
+
+main{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:14px 28px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar .menu{display:none}
+.crumb{min-width:0}
+.crumb h1{font-size:19px;font-weight:700;letter-spacing:-.1px;line-height:1.3}
+.crumb .sub{font-size:12.5px;color:var(--muted)}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.search{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:38px;width:280px;box-shadow:var(--shadow-sm);color:var(--muted)}
+.search input{border:0;background:none;outline:0;flex:1;min-width:0;height:100%;color:var(--ink)}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+kbd{font:600 11px var(--font);border:1px solid var(--line-strong);border-radius:5px;padding:1px 6px;color:var(--muted);background:var(--soft)}
+.icon-btn{position:relative;height:38px;min-width:38px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--ink2);box-shadow:var(--shadow-sm);font-weight:600;font-size:12.5px}
+.icon-btn:hover{border-color:var(--line-strong);color:var(--ink)}
+.icon-btn .dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--danger);border:2px solid var(--card)}
+.lang{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;box-shadow:var(--shadow-sm)}
+.lang button{border:0;background:none;padding:0 10px;height:30px;border-radius:7px;font-weight:600;font-size:12.5px;color:var(--muted)}
+.lang button.on{background:var(--nav);color:#fff}
+:root[data-theme="dark"] .lang button.on{background:var(--accent);color:var(--on-accent)}
+
+.content{padding:24px 28px 40px;width:100%;max-width:1360px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.view{display:none;flex-direction:column;gap:20px;animation:rise .25s ease}
+.view.on{display:flex}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.view{animation:none}*{transition:none!important}}
+
+/* ---------- components ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0}
+.card-h{display:flex;align-items:center;gap:10px;padding:16px 20px 0}
+.card-h h2{font-size:15px;font-weight:700}
+.card-h .hint{font-size:12.5px;color:var(--muted)}
+.card-h .grow{margin-left:auto}
+.card-b{padding:16px 20px 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 16px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:13.5px;white-space:nowrap;box-shadow:var(--shadow-sm);transition:background .15s}
+.btn:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.ghost{background:var(--card);color:var(--ink2);border-color:var(--line-strong)}
+.btn.ghost:hover{background:var(--soft);border-color:var(--muted)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.sm{height:32px;padding:0 12px;font-size:12.5px;border-radius:8px}
+.btn.text{background:none;border-color:transparent;color:var(--accent-ink);box-shadow:none;padding:0 8px}
+.btn.text:hover{background:var(--accent-soft)}
+.page-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.page-head h2{font-size:22px;font-weight:700;letter-spacing:-.2px;line-height:1.3}
+.page-head p{color:var(--muted);margin-top:2px}
+.page-head .actions{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.chip.late{background:var(--warn-soft);color:var(--warn-ink)}
+.chip.leave{background:var(--info-soft);color:var(--info-ink)}
+.chip.absent{background:var(--danger-soft);color:var(--danger-ink)}
+.chip.role{background:var(--nav);color:#fff}.chip.role::before{display:none}
+:root[data-theme="dark"] .chip.role{background:var(--soft);color:var(--ink);border:1px solid var(--line-strong)}
+.chip.plain{background:var(--soft);color:var(--ink2);border:1px solid var(--line)}.chip.plain::before{display:none}
+
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none;color:#fff;background:#0f766e;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.c1{background:#0f766e}.av.c2{background:#1e3a5f}.av.c3{background:#6d4c9b}.av.c4{background:#b45309}.av.c5{background:#2563a8}.av.c6{background:#9d3a55}
+.av.lg{width:44px;height:44px;font-size:15px}
+.person{display:flex;align-items:center;gap:12px;min-width:0}
+.person b{display:block;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person small{display:block;color:var(--muted);font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.stat{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.stat .top{display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:500}
+.stat .top .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
+.stat .ic.w{background:var(--warn-soft);color:var(--warn-ink)}.stat .ic.i{background:var(--info-soft);color:var(--info-ink)}.stat .ic.d{background:var(--danger-soft);color:var(--danger-ink)}
+.stat .num{display:flex;align-items:baseline;gap:8px}
+.stat .num b{font-size:30px;font-weight:700;letter-spacing:-.5px;line-height:1.1}
+.stat .num span{color:var(--muted);font-size:13px}
+.meter{height:5px;border-radius:9px;background:var(--soft);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:9px}
+.meter.w i{background:var(--warn)}.meter.i i{background:#7c8da6}.meter.d i{background:var(--danger)}
+.stat .foot{font-size:12.5px;color:var(--muted)}
+
+/* dashboard grid */
+.dash{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+
+/* bars */
+.bars{display:flex;align-items:flex-end;gap:12px;height:176px;padding:6px 4px 0;margin-top:12px;border-bottom:1px solid var(--line);position:relative;
+  background:repeating-linear-gradient(to top,transparent 0,transparent 43px,var(--line) 43px,var(--line) 44px)}
+.bar{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:2px}
+.bar i{display:block;width:100%;max-width:44px;margin:0 auto;border-radius:5px 5px 0 0;transition:opacity .15s}
+.bar .a{background:var(--accent)}.bar .b{background:var(--warn);border-radius:5px 5px 0 0}.bar .a.has-b{border-radius:0}
+.bar.today i{outline:2px solid var(--accent-soft)}
+.bar:hover i{opacity:.85}
+.bar-x{display:flex;gap:12px;padding:8px 4px 0;font-size:12px;color:var(--muted)}
+.bar-x span{flex:1;text-align:center}.bar-x .today{color:var(--accent-ink);font-weight:700}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+
+/* tables */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:10px 16px;background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}
+:lang(km) th{text-transform:none;letter-spacing:0}
+td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:color-mix(in srgb,var(--soft) 70%,transparent)}
+td.r,th.r{text-align:right}
+.row-act{display:inline-flex;gap:4px}
+.mini{width:32px;height:32px;display:inline-grid;place-items:center;border-radius:8px;border:1px solid transparent;background:none;color:var(--muted)}
+.mini:hover{background:var(--soft);border-color:var(--line);color:var(--ink)}
+.mini.del:hover{color:var(--danger-ink);background:var(--danger-soft)}
+.tbl-foot{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;flex-wrap:wrap}
+.tbl-foot .pg{margin-left:auto;display:flex;gap:4px}
+.pg button{min-width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:12.5px;color:var(--ink2)}
+.pg button.on{background:var(--nav);border-color:var(--nav);color:#fff}
+:root[data-theme="dark"] .pg button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.toolbar{display:flex;gap:10px;padding:14px 16px;flex-wrap:wrap;align-items:center}
+.toolbar .search{width:300px;box-shadow:none;background:var(--soft)}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;height:30px;padding:0 12px;border-radius:7px;font-weight:600;font-size:12.5px;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow-sm)}
+select.sel{height:38px;border:1px solid var(--line-strong);border-radius:10px;background:var(--card);padding:0 32px 0 12px;font-weight:500;color:var(--ink2);appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2363738a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+
+/* calendar */
+.cal-h{display:flex;align-items:center;gap:6px;padding:16px 16px 4px 20px}
+.cal-h h2{font-size:15px;font-weight:700;margin-right:auto}
+.cal-h .mini{border-color:var(--line);background:var(--card)}
+.cal{padding:10px 14px 14px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-grid .dow{font-size:11.5px;font-weight:600;color:var(--muted);padding:6px 0}
+.cal-grid .dow.we{color:#9aa7bb}
+.day{position:relative;aspect-ratio:1/1;max-height:42px;border:0;background:none;border-radius:10px;font-weight:500;color:var(--ink);display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.day:hover{background:var(--soft)}
+.day.out{color:var(--line-strong)}
+.day.we{color:var(--muted)}
+.day.today{background:var(--accent);color:var(--on-accent);font-weight:700;box-shadow:0 4px 12px -4px var(--accent)}
+.day.sel:not(.today){outline:2px solid var(--accent);outline-offset:-2px;color:var(--accent-ink);font-weight:700}
+.day .dots{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
+.day .dots i{width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.day .dots i.h{background:var(--danger)}.day .dots i.l{background:var(--warn)}
+.day.today .dots i{background:#fff}
+.cal-key{display:flex;gap:14px;flex-wrap:wrap;padding:0 20px 4px;font-size:12px;color:var(--muted)}
+.cal-key span{display:inline-flex;gap:6px;align-items:center}.cal-key i{width:7px;height:7px;border-radius:50%}
+.agenda{border-top:1px solid var(--line);padding:14px 20px 18px;display:flex;flex-direction:column;gap:10px}
+.agenda h3{font-size:12.5px;color:var(--muted);font-weight:600}
+.ev{display:flex;gap:12px;align-items:center}
+.ev .bar-c{width:3px;align-self:stretch;border-radius:3px;background:var(--accent)}
+.ev.h .bar-c{background:var(--danger)}.ev.l .bar-c{background:var(--warn)}
+.ev b{display:block;font-weight:600;line-height:1.35}.ev small{color:var(--muted);font-size:12.5px}
+.empty{color:var(--muted);font-size:13px;padding:4px 0}
+
+.list{display:flex;flex-direction:column}
+.list .it{display:flex;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--line)}
+.list .it:first-child{border-top:0}
+.list .it .t{margin-left:auto;text-align:right;font-size:12.5px;color:var(--muted)}
+.list .it .t b{display:block;color:var(--ink);font-weight:600;font-size:13px}
+
+/* forms */
+.form-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.sec{padding:0}
+.sec-h{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.sec-h .ic{width:30px;height:30px;border-radius:9px;background:var(--accent-soft);color:var(--accent-ink);display:grid;place-items:center}
+.sec-h h3{font-size:14.5px;font-weight:700;line-height:1.3}.sec-h small{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;padding:20px}
+.fields .full{grid-column:1/-1}
+.fields.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fld label{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.fld label em{color:var(--danger);font-style:normal;margin-left:3px}
+.inp{height:40px;border:1px solid var(--line-strong);border-radius:10px;background:var(--card);padding:0 12px;width:100%;outline:0;transition:border-color .15s,box-shadow .15s;min-width:0}
+textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
+.inp::placeholder{color:#9aa7bb}
+.inp:hover{border-color:var(--muted)}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.inp[readonly]{background:var(--soft);border-color:var(--line);color:var(--ink2)}
+.inp-ic{position:relative}.inp-ic .ico{position:absolute;left:12px;top:12px;color:var(--muted)}.inp-ic .inp{padding-left:38px}
+.help{font-size:12px;color:var(--muted)}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opt{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:10px;background:var(--card);font-weight:500;color:var(--ink2)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
+.opt input{accent-color:var(--accent);margin:0}
+.switch{display:flex;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid var(--line)}
+.switch b{display:block;font-weight:600}.switch small{color:var(--muted);font-size:12.5px}
+.tog{margin-left:auto;position:relative;width:42px;height:24px;flex:none}
+.tog input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.tog span{position:absolute;inset:0;border-radius:99px;background:var(--line-strong);transition:background .15s}
+.tog span::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.tog input:checked+span{background:var(--accent)}.tog input:checked+span::after{transform:translateX(18px)}
+.tog input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.sticky-col{position:sticky;top:84px;display:flex;flex-direction:column;gap:20px}
+.formbar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:14px 20px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);z-index:5}
+.formbar .sp{margin-left:auto;display:flex;gap:10px}
+.formbar .note{color:var(--muted);font-size:12.5px}
+
+/* upload */
+.upl{display:flex;align-items:center;gap:16px;padding:20px}
+.upl .av{width:84px;height:84px;font-size:26px;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line-strong)}
+.drop{border:1.5px dashed var(--line-strong);border-radius:12px;background:var(--soft);padding:26px 18px;text-align:center;color:var(--muted);transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .ic{width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;margin:0 auto 10px;color:var(--accent-ink)}
+.drop b{display:block;color:var(--ink);font-weight:600}
+.drop label{color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:underline}
+
+/* id card preview */
+.idc{padding:20px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.idc .av{width:72px;height:72px;font-size:24px}
+.idc b{font-size:16px;font-weight:700}
+.idc .kh{color:var(--muted)}
+.idc dl{width:100%;margin:12px 0 0;display:grid;gap:8px;text-align:left;border-top:1px solid var(--line);padding-top:12px}
+.idc dl div{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.idc dt{color:var(--muted)}.idc dd{margin:0;font-weight:600;text-align:right}
+.check{display:flex;flex-direction:column;gap:10px;padding:16px 20px 18px}
+.check div{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.check .ck{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line-strong);display:grid;place-items:center;color:transparent;flex:none}
+.check .done{color:var(--ink)}.check .done .ck{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* accounts */
+.acc-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.act{display:flex;gap:12px;padding:12px 20px;border-top:1px solid var(--line);align-items:flex-start}
+.act:first-child{border-top:0}
+.act .pin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);flex:none}
+.act .pin.w{background:var(--warn-soft);color:var(--warn-ink)}.act .pin.d{background:var(--danger-soft);color:var(--danger-ink)}
+.act b{display:block;font-weight:600;line-height:1.35}.act small{color:var(--muted);font-size:12.5px}
+.policy{display:flex;flex-direction:column;gap:10px;padding:16px 20px 18px;font-size:13px;color:var(--ink2)}
+.policy div{display:flex;justify-content:space-between;gap:10px}.policy span{color:var(--muted)}
+
+/* profile */
+.prof-head{overflow:hidden}
+.cover{height:92px;background:var(--nav);position:relative}
+.cover::after{content:"";position:absolute;inset:0;background:radial-gradient(420px 120px at 82% 0,rgba(45,212,191,.28),transparent 70%)}
+.ph{display:flex;gap:20px;align-items:flex-start;padding:0 24px 20px;margin-top:-42px;position:relative;z-index:1;flex-wrap:wrap}
+.avwrap{position:relative;flex:none}
+.avwrap .av{width:104px;height:104px;font-size:34px;border:4px solid var(--card)}
+.camera{position:absolute;right:0;bottom:2px;width:34px;height:34px;border-radius:50%;border:3px solid var(--card);background:var(--accent);color:var(--on-accent);display:grid;place-items:center;padding:0}
+.camera:hover{background:var(--accent-hover)}
+.ph .who{flex:1;min-width:200px;padding-top:52px}
+.ph .who h2{font-size:21px;font-weight:700;line-height:1.3}
+.ph .who p{color:var(--muted)}
+.ph .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ph .actions{display:flex;gap:10px;padding-top:56px}
+.tabs{display:flex;gap:4px;padding:0 20px;border-top:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;height:46px;padding:0 14px;font-weight:600;color:var(--muted);position:relative;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--accent-ink)}
+.tabs button.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
+.prof-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.pane{display:none}.pane.on{display:block}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;padding:20px}
+.kv div{min-width:0}.kv dt{font-size:12px;color:var(--muted);font-weight:500}.kv dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.lv{display:flex;flex-direction:column;gap:14px;padding:16px 20px 20px}
+.lv .row{display:flex;flex-direction:column;gap:6px}.lv .row div{display:flex;justify-content:space-between;font-size:13px}.lv .row span{color:var(--muted)}
+.mini-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:16px 20px 20px}
+.mini-cal i{aspect-ratio:1/1;border-radius:5px;background:var(--soft);display:block}
+.mini-cal i.ok{background:var(--accent)}.mini-cal i.l{background:var(--warn)}.mini-cal i.v{background:#7c8da6}.mini-cal i.x{background:var(--danger)}.mini-cal i.n{background:transparent}
+
+/* modal */
+.scrim{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
+.scrim.on{display:flex;animation:fade .15s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-lg);width:100%;max-width:480px;max-height:calc(100dvh - 32px);overflow:auto}
+.modal.wide{max-width:560px}
+.modal-h{display:flex;align-items:flex-start;gap:12px;padding:20px 22px 4px}
+.modal-h h3{font-size:17px;font-weight:700;line-height:1.35}.modal-h p{color:var(--muted);font-size:13px;margin-top:2px}
+.modal-h .mini{margin-left:auto;margin-top:-4px;margin-right:-8px}
+.modal-b{padding:16px 22px;display:flex;flex-direction:column;gap:16px}
+.modal-f{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
+.crop{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.crop .av{width:112px;height:112px;font-size:36px;box-shadow:0 0 0 1px var(--line-strong)}
+.crop .av.sq{border-radius:50%}
+.warn-ic{width:42px;height:42px;border-radius:50%;background:var(--danger-soft);color:var(--danger-ink);display:grid;place-items:center;flex:none}
+
+.toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px;z-index:200;pointer-events:none}
+.toast{background:var(--nav);color:#fff;padding:12px 16px;border-radius:12px;box-shadow:var(--shadow-lg);display:flex;gap:10px;align-items:center;font-weight:500;animation:rise .2s ease;max-width:340px}
+.toast .ico{color:var(--nav-accent)}
+
+.bottom-nav{display:none}
+.scrim-nav{display:none}
+
+/* ---------- responsive ---------- */
+@media (max-width:1180px){
+  .dash,.form-grid,.acc-grid,.prof-grid{grid-template-columns:minmax(0,1fr)}
+  .sticky-col{position:static}
+  .dash>.col:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:272px;transform:translateX(-100%);transition:transform .22s ease}
+  body.nav-open .sidebar{transform:none}
+  body.nav-open .scrim-nav{display:block;position:fixed;inset:0;background:var(--scrim);z-index:35}
+  .topbar{padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+  .topbar .menu{display:inline-flex}
+  .search.top{display:none}
+  .content{padding:18px max(16px,env(safe-area-inset-right,0px)) 96px max(16px,env(safe-area-inset-left,0px))}
+  .stats,.mini-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bottom-nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;background:var(--nav);z-index:30;
+    padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-top:1px solid var(--nav-line)}
+  .bottom-nav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--nav-ink);font-size:11.5px;font-weight:600;padding:6px 0;border-radius:10px}
+  .bottom-nav button.on{color:var(--nav-accent)}
+  .toasts{bottom:84px;right:16px;left:16px}.toast{max-width:none}
+}
+@media (max-width:640px){
+  .dash>.col:last-child{grid-template-columns:minmax(0,1fr)}
+  .fields,.fields.three,.kv{grid-template-columns:minmax(0,1fr)}
+  .crumb .sub{display:none}
+  .lang button{padding:0 8px}
+  .page-head .actions{margin-left:0;width:100%}
+  .page-head .actions .btn{flex:1}
+  .toolbar .search{width:100%}
+  .ph{padding:0 16px 18px}.ph .who,.ph .actions{padding-top:0}.ph .actions{width:100%}.ph .actions .btn{flex:1}
+  .formbar{flex-wrap:wrap}.formbar .note{display:none}.formbar .sp{width:100%}.formbar .sp .btn{flex:1}
+  .stat .num b{font-size:26px}
+  .bars{gap:7px}.bar-x{gap:7px}
+  .upl{flex-wrap:wrap}
+}
+@media (max-width:380px){.top-right .icon-btn.bell{display:none}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v3M14 21h3M21 21v.01"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+<symbol id="i-l" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></symbol>
+<symbol id="i-brief" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="logo"><svg class="ico"><use href="#i-check"/></svg></div><div>Staff Tracker<small data-i18n="brandSub">Attendance &amp; HR</small></div></div>
+    <div class="nav-label" data-i18n="navMain">Workspace</div>
+    <nav class="nav" id="nav">
+      <a href="#dashboard" data-go="dashboard"><svg class="ico"><use href="#i-home"/></svg><span data-i18n="nDash">Dashboard</span></a>
+      <a href="#attendance" data-go="x"><svg class="ico"><use href="#i-clock"/></svg><span data-i18n="nAtt">Attendance</span></a>
+      <a href="#leave" data-go="x"><svg class="ico"><use href="#i-cal"/></svg><span data-i18n="nLeave">Leave</span><span class="count">4</span></a>
+      <a href="#team" data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Team</span></a>
+      <a href="#accounts" data-go="accounts"><svg class="ico"><use href="#i-shield"/></svg><span data-i18n="nAcc">Accounts</span></a>
+      <a href="#qr" data-go="x"><svg class="ico"><use href="#i-qr"/></svg><span data-i18n="nQr">Office QR</span></a>
+      <a href="#profile" data-go="profile"><svg class="ico"><use href="#i-user"/></svg><span data-i18n="nProf">Profile</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="preview-note" data-i18n-html="pvNote"><b>Design preview.</b> Sample data only. Attendance, Leave and Office QR keep their current screens.</div>
+      <div class="me">
+        <div class="av c1">A</div>
+        <div><b data-i18n="meName">Chan Sokha</b><small data-i18n="meRole">Administrator</small></div>
+        <button class="out" data-toast="tLogout" aria-label="Log out"><svg class="ico"><use href="#i-out"/></svg></button>
+      </div>
+    </div>
+  </aside>
+  <div class="scrim-nav" id="navScrim"></div>
+
+  <main>
+    <header class="topbar">
+      <button class="icon-btn menu" id="menuBtn" aria-label="Menu"><svg class="ico"><use href="#i-menu"/></svg></button>
+      <div class="crumb"><h1 id="pageTitle">Dashboard</h1><div class="sub" id="pageSub"></div></div>
+      <div class="top-right">
+        <label class="search top"><svg class="ico sm"><use href="#i-search"/></svg><input id="gSearch" data-ph="phSearchAll" placeholder="Quick search…"><kbd>Ctrl K</kbd></label>
+        <div class="lang" role="group" aria-label="Language"><button data-lang="km" class="">ខ្មែរ</button><button data-lang="en" class="on">EN</button></div>
+        <button class="icon-btn" id="themeBtn" aria-label="Theme"><svg class="ico"><use href="#i-moon"/></svg></button>
+        <button class="icon-btn bell" data-toast="tNoNotif" aria-label="Notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="dot"></span></button>
+      </div>
+    </header>
+
+    <div class="content">
+
+<!-- ================= DASHBOARD ================= -->
+<section class="view on" id="v-dashboard">
+  <div class="page-head">
+    <div><h2 id="greet">Good afternoon, Sokha</h2><p id="todayLine"></p></div>
+    <div class="actions">
+      <button class="btn ghost" data-toast="tExport"><svg class="ico sm"><use href="#i-dl"/></svg><span data-i18n="exportRep">Export report</span></button>
+      <button class="btn" data-toast="tManual"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="manualIn">Manual check-in</span></button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-check"/></svg></span><span data-i18n="sPresent">On time</span></div><div class="num"><b class="tnum">38</b><span class="tnum">/ 48</span></div><div class="meter"><i style="width:79%"></i></div><div class="foot" data-i18n="sPresentF">79% of the team checked in on time</div></div>
+    <div class="card stat"><div class="top"><span class="ic w"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="sLate">Late</span></div><div class="num"><b class="tnum">5</b><span data-i18n="sLateU">after 08:15n></div><div class="meter w"><i style="width:10%"></i></div><div class="foot" data-i18n="sLateF">2 fewer than yesterday</div></div>
+    <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-cal"/></svg></span><span data-i18n="sLeave">On leave</span></div><div class="num"><b class="tnum">3</b><span data-i18n="sLeaveU">approved</span></div><div class="meter i"><i style="width:6%"></i></div><div class="foot" data-i18n="sLeaveF">4 requests waiting for approval</div></div>
+    <div class="card stat"><div class="top"><span class="ic d"><svg class="ico"><use href="#i-alert"/></svg></span><span data-i18n="sAbsent">Not checked in</span></div><div class="num"><b class="tnum">2</b><span data-i18n="sAbsentU">employees</span></div><div class="meter d"><i style="width:4%"></i></div><div class="foot" data-i18n="sAbsentF">Reminder sent at 09:30</div></div>
+  </div>
+
+  <div class="dash">
+    <div class="col">
+      <div class="card">
+        <div class="card-h"><h2 data-i18n="last7">Last 7 working days</h2><div class="legend grow"><span><i style="background:var(--accent)"></i><b data-i18n="lgOn" style="font-weight:500">On time</b></span><span><i style="background:var(--warn)"></i><b data-i18n="lgLate" style="font-weight:500">Late</b></span></div></div>
+        <div class="card-b"><div class="bars" id="bars"></div><div class="bar-x" id="barx"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2 data-i18n="todayIn">Today's check-ins</h2><span class="hint grow" id="liveCount"></span><button class="btn text sm" data-go="team"><span data-i18n="viewAll">View all</span><svg class="ico sm"><use href="#i-r"/></svg></button></div>
+        <div class="tbl-wrap" style="margin-top:14px"><table><thead><tr><th data-i18n="thEmp">Employee</th><th data-i18n="thDept">Department</th><th data-i18n="thIn">Check-in</th><th data-i18n="thOut">Check-out</th><th data-i18n="thStatus">Status</th></tr></thead><tbody id="todayRows"></tbody></table></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" id="calCard">
+        <div class="cal-h"><h2 id="calTitle"></h2><button class="mini" id="calPrev" aria-label="Previous month"><svg class="ico sm"><use href="#i-l"/></svg></button><button class="btn ghost sm" id="calToday" data-i18n="today">Today</button><button class="mini" id="calNext" aria-label="Next month"><svg class="ico sm"><use href="#i-r"/></svg></button></div>
+        <div class="cal"><div class="cal-grid" id="calGrid"></div></div>
+        <div class="cal-key"><span><i style="background:var(--accent)"></i><b data-i18n="kEvent" style="font-weight:500">Event</b></span><span><i style="background:var(--warn)"></i><b data-i18n="kLeave" style="font-weight:500">Leave</b></span><span><i style="background:var(--danger)"></i><b data-i18n="kHol" style="font-weight:500">Public holiday</b></span></div>
+        <div class="agenda" id="agenda"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2 data-i18n="pending">Pending leave requests</h2><span class="chip late grow">4</span></div>
+        <div class="list" style="margin-top:12px" id="leaveList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TEAM ================= -->
+<section class="view" id="v-team">
+  <div class="page-head">
+    <div><h2 data-i18n="teamH">Employees</h2><p data-i18n="teamP">48 employees across 6 departments</p></div>
+    <div class="actions">
+      <button class="btn ghost" data-toast="tExport"><svg class="ico sm"><use href="#i-dl"/></svg><span data-i18n="exportCsv">Export CSV</span></button>
+      <button class="btn" data-go="add"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="addEmp">Add employee</span></button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <label class="search"><svg class="ico sm"><use href="#i-search"/></svg><input id="empSearch" data-ph="phSearchEmp" placeholder="Search by name, ID or position"></label>
+      <select class="sel" id="deptSel" aria-label="Department"></select>
+      <div class="seg" id="empSeg"><button class="on" data-f="all" data-i18n="fAll">All</button><button data-f="ok" data-i18n="fActive">Active</button><button data-f="leave" data-i18n="fLeave">On leave</button></div>
+    </div>
+    <div class="tbl-wrap"><table><thead><tr><th data-i18n="thEmp">Employee</th><th data-i18n="thId">ID</th><th data-i18n="thPos">Position</th><th data-i18n="thDept">Department</th><th data-i18n="thPhone">Phone</th><th data-i18n="thJoined">Joined</th><th data-i18n="thStatus">Status</th><th class="r"></th></tr></thead><tbody id="empRows"></tbody></table></div>
+    <div class="tbl-foot"><span id="empCount"></span><div class="pg"><button aria-label="Previous"><svg class="ico sm"><use href="#i-l"/></svg></button><button class="on">1</button><button>2</button><button>3</button><button aria-label="Next"><svg class="ico sm"><use href="#i-r"/></svg></button></div></div>
+  </div>
+</section>
+
+<!-- ================= ADD EMPLOYEE ================= -->
+<section class="view" id="v-add">
+  <div class="page-head">
+    <div><button class="btn text sm" data-go="team" style="margin-left:-8px;margin-bottom:4px"><svg class="ico sm"><use href="#i-l"/></svg><span data-i18n="backTeam">Back to employees</span></button><h2 data-i18n="addH">Add employee</h2><p data-i18n="addP">Register a new employee. Fields marked * are required.</p></div>
+  </div>
+  <div class="form-grid">
+    <div class="col">
+      <div class="card sec">
+        <div class="sec-h"><span class="ic"><svg class="ico sm" style="margin:0"><use href="#i-cam"/></svg></span><div><h3 data-i18n="secPhoto">Profile photo</h3><small data-i18n="secPhotoS">JPG or PNG, up to 2 MB</small></div></div>
+        <div class="upl"><div class="av c1" id="addAv" style="font-size:26px">?</div><div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-open="m-photo" data-target="add"><svg class="ico sm"><use href="#i-up"/></svg><span data-i18n="upload">Upload photo</span></button></div><span class="help" data-i18n="photoHelp">A square photo of the face works best.</span></div></div>
+      </div>
+      <div class="card sec">
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-user"/></svg></span><div><h3 data-i18n="secPers">Personal information</h3><small data-i18n="secPersS">Name as it appears on the national ID</small></div></div>
+        <div class="fields">
+          <div class="fld"><label for="f-kh"><span data-i18n="lKh">Name in Khmer</span><em>*</em></label><input class="inp" id="f-kh" value="" data-ph="phKh" placeholder="ឧ. ចាន់ សុខា"></div>
+          <div class="fld"><label for="f-en"><span data-i18n="lEn">Name in Latin</span><em>*</em></label><input class="inp" id="f-en" data-ph="phEn" placeholder="e.g. Chan Sokha"></div>
+          <div class="fld"><label data-i18n="lGender">Gender</label><div class="opts"><label class="opt"><input type="radio" name="g" checked><span data-i18n="gM">Male</span></label><label class="opt"><input type="radio" name="g"><span data-i18n="gF">Female</span></label></div></div>
+          <div class="fld"><label for="f-dob" data-i18n="lDob">Date of birth</label><input class="inp" id="f-dob" type="date"></div>
+          <div class="fld"><label for="f-nid" data-i18n="lNid">National ID number</label><input class="inp" id="f-nid" placeholder="0xxxxxxxx"></div>
+          <div class="fld"><label for="f-phone"><span data-i18n="lPhone">Phone number</span><em>*</em></label><div class="inp-ic"><svg class="ico sm"><use href="#i-phone"/></svg><input class="inp" id="f-phone" placeholder="012 345 678"></div></div>
+          <div class="fld full"><label for="f-mail" data-i18n="lMail">Email</label><div class="inp-ic"><svg class="ico sm"><use href="#i-mail"/></svg><input class="inp" id="f-mail" type="email" placeholder="name@company.com"></div></div>
+          <div class="fld full"><label for="f-addr" data-i18n="lAddr">Home address</label><textarea class="inp" id="f-addr" data-ph="phAddr" placeholder="House, street, sangkat, khan, province"></textarea></div>
+        </div>
+      </div>
+      <div class="card sec">
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-brief"/></svg></span><div><h3 data-i18n="secWork">Employment</h3><small data-i18n="secWorkS">Role, department and working schedule</small></div></div>
+        <div class="fields">
+          <div class="fld"><label for="f-id" data-i18n="lId">Employee ID</label><input class="inp" id="f-id" value="ST-0001" readonly><span class="help" data-i18n="idHelp">Generated automatically</span></div>
+          <div class="fld"><label for="f-join"><span data-i18n="lJoin">Join date</span><em>*</em></label><input class="inp" id="f-join" type="date" value="2026-12-21"></div>
+          <div class="fld"><label for="f-pos"><span data-i18n="lPos">Position</span><em>*</em></label><input class="inp" id="f-pos" data-ph="phPos" placeholder="e.g. Accountant"></div>
+          <div class="fld"><label for="f-dept"><span data-i18n="lDept">Department</span><em>*</em></label><select class="sel inp" id="f-dept"></select></div>
+          <div class="fld"><label for="f-mgr" data-i18n="lMgr">Reports to</label><select class="sel inp" id="f-mgr"><option>—</option></select></div>
+          <div class="fld"><label for="f-type" data-i18n="lType">Employment type</label><select class="sel inp" id="f-type"><option data-i18n="tFull">Full-time</option><option data-i18n="tPart">Part-time</option><option data-i18n="tContract">Contract</option><option data-i18n="tIntern">Internship</option></select></div>
+          <div class="fld full"><label data-i18n="lSched">Working schedule</label><div class="opts"><label class="opt"><input type="radio" name="s" checked><span>08:00 – 17:00</span></label><label class="opt"><input type="radio" name="s"><span>09:00 – 18:00</span></label><label class="opt"><input type="radio" name="s"><span data-i18n="sShift">Shift work</span></label></div><span class="help" data-i18n="schedHelp">Check-ins after 09:05 are marked late for the 08:00 schedule.</span></div>
+        </div>
+      </div>
+      <div class="card sec">
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-phone"/></svg></span><div><h3 data-i18n="secEmer">Emergency contact</h3><small data-i18n="secEmerS">Who to call if something happens at work</small></div></div>
+        <div class="fields three">
+          <div class="fld"><label for="f-ec" data-i18n="lEcName">Contact name</label><input class="inp" id="f-ec"></div>
+          <div class="fld"><label for="f-er" data-i18n="lEcRel">Relationship</label><select class="sel inp" id="f-er"><option data-i18n="rParent">Parent</option><option data-i18n="rSpouse">Spouse</option><option data-i18n="rSibling">Sibling</option><option data-i18n="rOther">Other</option></select></div>
+          <div class="fld"><label for="f-ep" data-i18n="lEcPhone">Contact phone</label><input class="inp" id="f-ep" placeholder="012 345 678"></div>
+        </div>
+      </div>
+      <div class="card sec">
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-key"/></svg></span><div><h3 data-i18n="secAcc">Login account</h3><small data-i18n="secAccS">Optional. Can be created later in Accounts.</small></div></div>
+        <div class="switch"><div><b data-i18n="mkAcc">Create a login for this employee</b><small data-i18n="mkAccS">They can check in with the office QR and request leave.</small></div><label class="tog"><input type="checkbox" id="mkAcc" checked><span></span></label></div>
+        <div class="fields" id="accFields">
+          <div class="fld"><label for="f-user" data-i18n="lUser">Username</label><input class="inp" id="f-user" placeholder="sokha.chan"></div>
+          <div class="fld"><label for="f-role" data-i18n="lRole">Role</label><select class="sel inp" id="f-role"><option data-i18n="roleEmp">Employee</option><option data-i18n="roleAdm">Administrator</option></select></div>
+          <div class="fld full"><label for="f-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="f-pw" value="Staff#2026" readonly><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
+        </div>
+      </div>
+      <div class="formbar"><span class="note" data-i18n="draftNote">Nothing is saved until you press Save employee.</span><div class="sp"><button class="btn ghost" data-go="team" data-i18n="cancel">Cancel</button><button class="btn" id="saveEmp"><svg class="ico sm"><use href="#i-check"/></svg><span data-i18n="saveEmp">Save employee</span></button></div></div>
+    </div>
+    <div class="sticky-col">
+      <div class="card">
+        <div class="card-h"><h2 data-i18n="idPrev">Employee card preview</h2></div>
+        <div class="idc"><div class="av c1" id="pvAv">?</div><b id="pvEn">New employee</b><span class="kh" id="pvKh">បុគ្គលិកថ្មី</span><span class="chip ok" style="margin-top:6px" data-i18n="active">Active</span>
+          <dl><div><dt data-i18n="thId">ID</dt><dd id="pvId">ST-0001</dd></div><div><dt data-i18n="thPos">Position</dt><dd id="pvPos">—</dd></div><div><dt data-i18n="thDept">Department</dt><dd id="pvDept">—</dd></div><div><dt data-i18n="lJoin">Join date</dt><dd id="pvJoin">21 Dec 2026</dd></div></dl></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2 data-i18n="ready">Ready to save</h2><span class="hint grow" id="readyCt">0 / 5</span></div>
+        <div class="check" id="checklist"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ACCOUNTS ================= -->
+<section class="view" id="v-accounts">
+  <div class="page-head">
+    <div><h2 data-i18n="accH">Accounts</h2><p data-i18n="accP">Manage who can sign in, their role and password access.</p></div>
+    <div class="actions"><button class="btn" data-open="m-account"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="createAcc">Create account</span></button></div>
+  </div>
+  <div class="mini-stats">
+    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-shield"/></svg></span><span data-i18n="aTotal">Total accounts</span></div><div class="num"><b class="tnum">41</b></div><div class="foot" data-i18n="aTotalF">7 employees have no login yet</div></div>
+    <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-key"/></svg></span><span data-i18n="aAdm">Administrators</span></div><div class="num"><b class="tnum">3</b></div><div class="foot" data-i18n="aAdmF">HR, Finance and Operations</div></div>
+    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="aActive">Active this week</span></div><div class="num"><b class="tnum">36</b><span class="tnum">/ 41</span></div><div class="foot" data-i18n="aActiveF">Signed in at least once in 7 days</div></div>
+    <div class="card stat"><div class="top"><span class="ic d"><svg class="ico"><use href="#i-lock"/></svg></span><span data-i18n="aLocked">Locked</span></div><div class="num"><b class="tnum">1</b></div><div class="foot" data-i18n="aLockedF">Too many failed attempts</div></div>
+  </div>
+  <div class="acc-grid">
+    <div class="card">
+      <div class="toolbar">
+        <label class="search"><svg class="ico sm"><use href="#i-search"/></svg><input id="accSearch" data-ph="phSearchAcc" placeholder="Search username or name"></label>
+        <div class="seg" id="accSeg"><button class="on" data-f="all" data-i18n="fAll">All</button><button data-f="admin" data-i18n="roleAdm">Administrator</button><button data-f="employee" data-i18n="roleEmp">Employee</button></div>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th data-i18n="thUser">User</th><th data-i18n="lRole">Role</th><th data-i18n="thLinked">Linked employee</th><th data-i18n="thLast">Last sign-in</th><th data-i18n="thStatus">Status</th><th class="r"></th></tr></thead><tbody id="accRows"></tbody></table></div>
+      <div class="tbl-foot"><span id="accCount"></span></div>
+    </div>
+    <div class="col">
+      <div class="card"><div class="card-h"><h2 data-i18n="recent">Recent sign-in activity</h2></div><div style="margin-top:12px" id="activity"></div></div>
+      <div class="card"><div class="card-h"><h2 data-i18n="policy">Password policy</h2></div><div class="policy">
+        <div><span data-i18n="pMin">Minimum length</span><b>10</b></div><div><span data-i18n="pMix">Letters and numbers</span><b data-i18n="required">Required</b></div><div><span data-i18n="pLock">Lock after</span><b data-i18n="pLockV">5 failed attempts</b></div><div><span data-i18n="pExp">Password expires</span><b data-i18n="pExpV">every 90 days</b></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROFILE ================= -->
+<section class="view" id="v-profile">
+  <div class="card prof-head">
+    <div class="cover"></div>
+    <div class="ph">
+      <div class="avwrap"><div class="av c1" id="profAv">A</div><button class="camera" data-open="m-photo" data-target="profile" aria-label="Change photo"><svg class="ico sm"><use href="#i-cam"/></svg></button></div>
+      <div class="who"><h2 id="profName">Prime</h2><p id="profSub">HR Manager · ST-0001</p><div class="meta"><span class="chip role" data-i18n="roleAdm">Administrator</span><span class="chip ok" data-i18n="active">Active</span><span class="chip plain"><svg class="ico sm"><use href="#i-pin"/></svg><span data-i18n="office">Phnom Penh HQ</span></span></div></div>
+      <div class="actions"><button class="btn ghost" id="editBtn"><svg class="ico sm"><use href="#i-edit"/></svg><span data-i18n="editProf">Edit profile</span></button></div>
+    </div>
+    <div class="tabs" id="profTabs"><button class="on" data-pane="p-info" data-i18n="tabInfo">Personal info</button><button data-pane="p-work" data-i18n="tabWork">Employment</button><button data-pane="p-sec" data-i18n="tabSec">Security</button></div>
+  </div>
+  <div class="prof-grid">
+    <div class="col">
+      <div class="card pane on" id="p-info">
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-user"/></svg></span><div><h3 data-i18n="secPers">Personal information</h3><small id="editHint" data-i18n="viewing">Viewing. Press Edit profile to make changes.</small></div></div>
+        <div class="fields">
+          <div class="fld"><label for="p-kh" data-i18n="lKh">Name in Khmer</label><input class="inp pf" id="p-kh" readonly></div>
+          <div class="fld"><label for="p-en" data-i18n="lEn">Name in Latin</label><input class="inp pf" id="p-en" readonly></div>
+          <div class="fld"><label for="p-mail" data-i18n="lMail">Email</label><input class="inp pf" id="p-mail" readonly></div>
+          <div class="fld"><label for="p-phone" data-i18n="lPhone">Phone number</label><input class="inp pf" id="p-phone" readonly></div>
+          <div class="fld"><label for="p-dob" data-i18n="lDob">Date of birth</label><input class="inp pf" id="p-dob" type="date" readonly></div>
+          <div class="fld"><label for="p-nid" data-i18n="lNid">National ID number</label><input class="inp" id="p-nid" readonly></div>
+          <div class="fld full"><label for="p-addr" data-i18n="lAddr">Home address</label><textarea class="inp pf" id="p-addr" readonly></textarea></div>
+        </div>
+        <div class="formbar" id="editBar" hidden style="margin:0 20px 20px;box-shadow:none"><span class="note" data-i18n="editNote">Position and employee ID can only be changed by an administrator.</span><div class="sp"><button class="btn ghost" id="editCancel" data-i18n="cancel">Cancel</button><button class="btn" id="editSave"><svg class="ico sm"><use href="#i-check"/></svg><span data-i18n="saveCh">Save changes</span></button></div></div>
+      </div>
+      <div class="card pane" id="p-work">
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-brief"/></svg></span><div><h3 data-i18n="secWork">Employment</h3><small data-i18n="roLocked">Managed by administrators</small></div></div>
+        <dl class="kv">
+          <div><dt data-i18n="lId">Employee ID</dt><dd>—</dd></div><div><dt data-i18n="lPos">Position</dt><dd>—</dd></div>
+          <div><dt data-i18n="lDept">Department</dt><dd>—</dd></div><div><dt data-i18n="lMgr">Reports to</dt><dd>—</dd></div>
+          <div><dt data-i18n="lType">Employment type</dt><dd>—</dd></div><div><dt data-i18n="lJoin">Join date</dt><dd>—</dd></div>
+          <div><dt data-i18n="lSched">Working schedule</dt><dd>—</dd></div><div><dt data-i18n="lLoc">Work location</dt><dd>—</dd></div>
+        </dl>
+      </div>
+      <div class="card pane" id="p-sec">
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-lock"/></svg></span><div><h3 data-i18n="chPw">Change password</h3><small data-i18n="pwLast">Last changed 42 days ago</small></div></div>
+        <div class="fields">
+          <div class="fld full"><label for="s-cur" data-i18n="curPw">Current password</label><input class="inp" id="s-cur" type="password"></div>
+          <div class="fld"><label for="s-new" data-i18n="newPw">New password</label><input class="inp" id="s-new" type="password" placeholder="••••••••••"></div>
+          <div class="fld"><label for="s-con" data-i18n="conPw">Confirm new password</label><input class="inp" id="s-con" type="password" placeholder="••••••••••"></div>
+          <div class="fld full"><div class="meter" style="height:6px"><i id="pwBar" style="width:0"></i></div><span class="help" id="pwHelp" data-i18n="pwHint">Use at least 10 characters with letters and numbers.</span></div>
+          <div class="full"><button class="btn" id="pwSave" data-i18n="updPw">Update password</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div class="card-h"><h2 data-i18n="attSum">Attendance this month</h2></div>
+        <div class="lv">
+          <div class="row"><div><span data-i18n="attRate">Attendance rate</span><b class="tnum">0%</b></div><div class="meter"><i style="width:0%"></i></div></div>
+          <div class="row"><div><span data-i18n="sPresent">On time</span><b class="tnum">0 <span style="font-weight:400;color:var(--muted)" data-i18n="days">days</span></b></div></div>
+          <div class="row"><div><span data-i18n="sLate">Late</span><b class="tnum">0 <span style="font-weight:400;color:var(--muted)" data-i18n="day1">day</span></b></div></div>
+        </div>
+        <div class="mini-cal" id="miniCal" style="padding-bottom:12px"></div>
+        <div class="legend" style="padding:0 20px 18px;flex-wrap:wrap"><span><i style="background:var(--accent)"></i><b data-i18n="lgOn" style="font-weight:500">On time</b></span><span><i style="background:var(--warn)"></i><b data-i18n="lgLate" style="font-weight:500">Late</b></span><span><i style="background:#7c8da6"></i><b data-i18n="kLeave" style="font-weight:500">Leave</b></span></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2 data-i18n="leaveBal">Leave balance</h2><span class="hint grow">2026</span></div>
+        <div class="lv">
+          <div class="row"><div><span data-i18n="annual">Annual leave</span><b class="tnum">0</b></div><div class="meter"><i style="width:0"></i></div></div>
+          <div class="row"><div><span data-i18n="sick">Sick leave</span><b class="tnum">0</b></div><div class="meter i"><i style="width:0"></i></div></div>
+          <div class="row"><div><span data-i18n="special">Special leave</span><b class="tnum">0</b></div><div class="meter w"><i style="width:0"></i></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+    </div>
+  </main>
+</div>
+
+<nav class="bottom-nav" id="bnav">
+  <button data-go="dashboard"><svg class="ico"><use href="#i-home"/></svg><span data-i18n="nDash">Dashboard</span></button>
+  <button data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Team</span></button>
+  <button data-go="accounts"><svg class="ico"><use href="#i-shield"/></svg><span data-i18n="nAcc">Accounts</span></button>
+  <button data-go="profile"><svg class="ico"><use href="#i-user"/></svg><span data-i18n="nProf">Profile</span></button>
+</nav>
+
+<!-- photo upload modal -->
+<div class="scrim" id="m-photo" role="dialog" aria-modal="true" aria-labelledby="mp-t"><div class="modal wide">
+  <div class="modal-h"><div><h3 id="mp-t" data-i18n="mpT">Update profile photo</h3><p data-i18n="mpP">Choose a clear, front-facing photo.</p></div><button class="mini" data-close aria-label="Close"><svg class="ico sm"><use href="#i-x"/></svg></button></div>
+  <div class="modal-b">
+    <div class="drop" id="drop"><div class="ic"><svg class="ico"><use href="#i-up"/></svg></div><b data-i18n="dropT">Drag a photo here</b><span><span data-i18n="dropOr">or</span> <label for="file" data-i18n="browse">browse files</label></span><div class="help" style="margin-top:6px" data-i18n="dropH">JPG or PNG, up to 2 MB</div><input type="file" id="file" accept="image/png,image/jpeg" hidden></div>
+    <div class="crop"><div class="av c1 sq" id="cropAv">A</div><div><b data-i18n="prevT">Preview</b><p class="help" data-i18n="prevH">This is how your photo appears across the app.</p><button class="btn text sm" id="rmPhoto" style="margin-left:-8px" data-i18n="rmPhoto">Remove photo</button></div></div>
+  </div>
+  <div class="modal-f"><button class="btn ghost" data-close data-i18n="cancel">Cancel</button><button class="btn" id="savePhoto" data-i18n="savePhoto">Save photo</button></div>
+</div></div>
+
+<!-- delete modal -->
+<div class="scrim" id="m-del" role="dialog" aria-modal="true" aria-labelledby="md-t"><div class="modal">
+  <div class="modal-b" style="flex-direction:row;gap:14px;padding-top:22px"><span class="warn-ic"><svg class="ico"><use href="#i-trash"/></svg></span><div><h3 id="md-t" style="font-size:16px;font-weight:700" data-i18n="delT">Remove this employee?</h3><p class="help" style="font-size:13px;margin-top:4px" id="delTxt"></p></div></div>
+  <div class="modal-f"><button class="btn ghost" data-close data-i18n="cancel">Cancel</button><button class="btn danger" id="delOk" data-i18n="delOk">Yes, remove</button></div>
+</div></div>
+
+<!-- create account modal -->
+<div class="scrim" id="m-account" role="dialog" aria-modal="true" aria-labelledby="ma-t"><div class="modal wide">
+  <div class="modal-h"><div><h3 id="ma-t" data-i18n="createAcc">Create account</h3><p data-i18n="maP">Give an employee access to Staff Tracker.</p></div><button class="mini" data-close aria-label="Close"><svg class="ico sm"><use href="#i-x"/></svg></button></div>
+  <div class="modal-b">
+    <div class="fld"><label for="a-emp" data-i18n="chooseEmp">Employee</label><select class="sel inp" id="a-emp"><option>Heng Bora · Driver</option><option>Pov Sovannary · Cashier</option><option>Yoeun Rathana · Warehouse</option></select></div>
+    <div class="fields" style="padding:0">
+      <div class="fld"><label for="a-user" data-i18n="lUser">Username</label><input class="inp" id="a-user" value="bora.heng"></div>
+      <div class="fld"><label for="a-role" data-i18n="lRole">Role</label><select class="sel inp" id="a-role"><option data-i18n="roleEmp">Employee</option><option data-i18n="roleAdm">Administrator</option></select></div>
+      <div class="fld full"><label for="a-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="a-pw" value="Staff#2026-bora"><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
+    </div>
+  </div>
+  <div class="modal-f"><button class="btn ghost" data-close data-i18n="cancel">Cancel</button><button class="btn" id="accOk" data-i18n="createAcc">Create account</button></div>
+</div></div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>
+"use strict";
+/* ---------------- text: English / ខ្មែរ ---------------- */
+const T={en:{
+brandSub:'Attendance & HR',navMain:'Workspace',nDash:'Dashboard',nAtt:'Attendance',nLeave:'Leave',nTeam:'Team',nAcc:'Accounts',nQr:'Office QR',nProf:'Profile',
+pvNote:'<b>Design preview.</b> Sample data only. Attendance, Leave and Office QR are not part of this preview.',meName:'Admin',meRole:'Administrator',
+tLogout:'Log out is disabled in the preview',tNoNotif:'You have no new notifications',tExport:'Export is disabled in the preview',tManual:'Manual check-in is not part of this preview',tNA:'This screen is not part of the preview',
+phSearchAll:'Quick search…',
+t_dashboard:'Dashboard',t_team:'Employees',t_add:'Add employee',t_accounts:'Accounts',t_profile:'My profile',
+s_dashboard:'Overview of today',s_team:'Directory and registration',s_add:'New registration',s_accounts:'Sign-in access and roles',s_profile:'Your details and security',
+greetM:'Good morning',greetA:'Good afternoon',greetE:'Good evening',exportRep:'Export report',manualIn:'Manual check-in',
+sPresent:'On time',sPresentF:'',sLate:'Late',sLateU:'after 09:05',sLateF:'',sLeave:'On leave',sLeaveU:'approved',sLeaveF:'',sAbsent:'Not checked in',sAbsentU:'employees',sAbsentF:'',
+last7:'Last 7 working days',lgOn:'On time',lgLate:'Late',todayIn:"Today's check-ins",viewAll:'View all',thEmp:'Employee',thDept:'Department',thIn:'Check-in',thOut:'Check-out',thStatus:'Status',
+today:'Today',kEvent:'Event',kLeave:'Leave',kHol:'Public holiday',pending:'Pending leave requests',noEv:'Nothing scheduled this day',live:'{n} checked in so far',
+teamH:'Employees',teamP:'',exportCsv:'Export CSV',addEmp:'Add employee',phSearchEmp:'Search by name, ID or position',fAll:'All',fActive:'Active',fLeave:'On leave',allDepts:'All departments',
+thId:'ID',thPos:'Position',thPhone:'Phone',thJoined:'Joined',showing:'Showing {n} employees',
+backTeam:'Back to employees',addH:'Add employee',addP:'Register a new employee. Fields marked * are required.',secPhoto:'Profile photo',secPhotoS:'JPG or PNG, up to 2 MB',upload:'Upload photo',photoHelp:'A square photo of the face works best.',
+secPers:'Personal information',secPersS:'Name as it appears on the national ID',lKh:'Name in Khmer',lEn:'Name in Latin',phKh:'e.g. ចាន់ សុខា',phEn:'e.g. Chan Sokha',lGender:'Gender',gM:'Male',gF:'Female',lDob:'Date of birth',lNid:'National ID number',lPhone:'Phone number',lMail:'Email',lAddr:'Home address',phAddr:'House, street, sangkat, khan, province',
+secWork:'Employment',secWorkS:'Role, department and working schedule',lId:'Employee ID',idHelp:'Generated automatically',lJoin:'Join date',lPos:'Position',phPos:'e.g. Accountant',lDept:'Department',lMgr:'Reports to',lType:'Employment type',tFull:'Full-time',tPart:'Part-time',tContract:'Contract',tIntern:'Internship',lSched:'Working schedule',sShift:'Shift work',schedHelp:'Check-ins after 09:05 are marked late for the 08:00 schedule.',
+secEmer:'Emergency contact',secEmerS:'Who to call if something happens at work',lEcName:'Contact name',lEcRel:'Relationship',rParent:'Parent',rSpouse:'Spouse',rSibling:'Sibling',rOther:'Other',lEcPhone:'Contact phone',
+secAcc:'Login account',secAccS:'Optional. Can be created later in Accounts.',mkAcc:'Create a login for this employee',mkAccS:'They can check in with the office QR and request leave.',lUser:'Username',lRole:'Role',roleEmp:'Employee',roleAdm:'Administrator',lTmpPw:'Temporary password',tmpHelp:'The employee must change it at first sign-in.',
+draftNote:'Nothing is saved until you press Save employee.',cancel:'Cancel',saveEmp:'Save employee',idPrev:'Employee card preview',active:'Active',ready:'Ready to save',newEmp:'New employee',newEmpKh:'បុគ្គលិកថ្មី',
+ck_kh:'Name in Khmer',ck_en:'Name in Latin',ck_phone:'Phone number',ck_pos:'Position',ck_dept:'Department',saved:'Employee saved (preview only, nothing was stored)',missing:'Complete the required fields first',
+accH:'Accounts',accP:'Manage who can sign in, their role and password access.',createAcc:'Create account',aTotal:'Total accounts',aTotalF:'',aAdm:'Administrators',aAdmF:'',aActive:'Active this week',aActiveF:'',aLocked:'Locked',aLockedF:'',
+phSearchAcc:'Search username or name',thUser:'User',thLinked:'Linked employee',thLast:'Last sign-in',recent:'Recent sign-in activity',policy:'Password policy',pMin:'Minimum length',pMix:'Letters and numbers',required:'Required',pLock:'Lock after',pLockV:'5 failed attempts',pExp:'Password expires',pExpV:'every 90 days',
+locked:'Locked',you:'You',unlock:'Unlock',reset:'Reset password',resetDone:'Password reset link prepared (preview only)',accMade:'Account created (preview only)',
+a_in:'{u} signed in',a_fail:'{n} failed sign-in attempts for {u}',a_pw:'{u} changed their password',a_new:'Account created for {u}',
+office:'Phnom Penh HQ',editProf:'Edit profile',tabInfo:'Personal info',tabWork:'Employment',tabSec:'Security',viewing:'Viewing. Press Edit profile to make changes.',editing:'Editing. Your changes are saved when you press Save changes.',editNote:'Position and employee ID can only be changed by an administrator.',saveCh:'Save changes',saveOk:'Profile updated (preview only)',roLocked:'Managed by administrators',dHR:'Human Resources',lLoc:'Work location',
+chPw:'Change password',pwLast:'',curPw:'Current password',newPw:'New password',conPw:'Confirm new password',pwHint:'Use at least 10 characters with letters and numbers.',updPw:'Update password',pwOk:'Password updated (preview only)',pwMis:'Passwords do not match',pwWeak:'Weak',pwFair:'Fair',pwStrong:'Strong',
+attSum:'Attendance this month',attRate:'Attendance rate',days:'days',leaveBal:'Leave balance',annual:'Annual leave',sick:'Sick leave',special:'Special leave',
+mpT:'Update profile photo',mpP:'Choose a clear, front-facing photo.',dropT:'Drag a photo here',dropOr:'or',browse:'browse files',dropH:'JPG or PNG, up to 2 MB',prevT:'Preview',prevH:'This is how your photo appears across the app.',rmPhoto:'Remove photo',savePhoto:'Save photo',photoOk:'Photo updated',photoBad:'Choose a JPG or PNG under 2 MB',
+delT:'Remove this employee?',delTxt:'{n} and all of their attendance records will be removed. This cannot be undone.',delOk:'Yes, remove',removed:'Employee removed (preview only)',
+maP:'Give an employee access to Staff Tracker.',chooseEmp:'Employee',
+st_ok:'On time',st_late:'Late',st_leave:'On leave',st_absent:'Absent',st_active:'Active',
+d0:'Human Resources',d1:'Finance',d2:'Operations',d3:'IT',d4:'Sales',d5:'Logistics',
+lvAnnual:'Annual',lvSick:'Sick',lvSpecial:'Special',approve:'Approve',reject:'Reject',lvDays:'{n} days',lvDay1:'1 day',day1:'day',lvDone:'Request updated (preview only)',
+ev_meet:'Team meeting',ev_train:'Safety training',ev_payroll:'Payroll cut-off',ev_hol1:'International New Year',ev_hol2:'Victory over Genocide Day',ev_leave:'{n} on leave',ev_review:'Quarterly review',ev_party:'Year-end dinner',
+months:['January','February','March','April','May','June','July','August','September','October','November','December'],dow:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],dowFull:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
+nm:'Showing {n} employees'
+},km:{
+brandSub:'វត្តមាន និង HR',navMain:'កន្លែងធ្វើការ',nDash:'ផ្ទាំងគ្រប់គ្រង',nAtt:'វត្តមាន',nLeave:'ច្បាប់',nTeam:'ក្រុម',nAcc:'គណនី',nQr:'QR ការិយាល័យ',nProf:'ប្រវត្តិរូប',
+pvNote:'<b>ការមើលឡើងដំបូងនៃការរចនា។</b> ទិន្នន័យគំរូប៉ុណ្ណោះ។ វត្តមាន ច្បាប់ និង QR ការិយាល័យ មិនរួមបញ្ចូលក្នុងការមើលនេះទេ។',meName:'Admin',meRole:'អ្នកគ្រប់គ្រង',
+tLogout:'ការចាកចេញត្រូវបានបិទក្នុងការមើលឡើងដំបូង',tNoNotif:'អ្នកគ្មានការជូនដំណឹងថ្មីទេ',tExport:'ការទាញយកត្រូវបានបិទក្នុងការមើលឡើងដំបូង',tManual:'ការចុះវត្តមានដោយដៃ មិនរួមបញ្ចូលក្នុងការមើលនេះទេ',tNA:'ទំព័រនេះមិនរួមបញ្ចូលក្នុងការមើលឡើងដំបូងទេ',
+phSearchAll:'ស្វែងរករហ័ស…',
+t_dashboard:'ផ្ទាំងគ្រប់គ្រង',t_team:'បុគ្គលិក',t_add:'បន្ថែមបុគ្គលិក',t_accounts:'គណនី',t_profile:'ប្រវត្តិរូបរបស់ខ្ញុំ',
+s_dashboard:'សង្ខេបថ្ងៃនេះ',s_team:'បញ្ជីឈ្មោះ និងការចុះឈ្មោះ',s_add:'ការចុះឈ្មោះថ្មី',s_accounts:'សិទ្ធិចូលប្រើ និងតួនាទី',s_profile:'ព័ត៌មាន និងសុវត្ថិភាពរបស់អ្នក',
+greetM:'អរុណសួស្តី',greetA:'ទិវាសួស្តី',greetE:'សាយណ្ហសួស្តី',exportRep:'ទាញយករបាយការណ៍',manualIn:'ចុះវត្តមានដោយដៃ',
+sPresent:'ទាន់ពេល',sPresentF:'',sLate:'យឺត',sLateU:'ក្រោយម៉ោង ០៩:០៥',sLateF:'',sLeave:'ឈប់សម្រាក',sLeaveU:'បានអនុម័ត',sLeaveF:'',sAbsent:'មិនទាន់ចុះវត្តមាន',sAbsentU:'នាក់',sAbsentF:'',
+last7:'៧ ថ្ងៃធ្វើការចុងក្រោយ',lgOn:'ទាន់ពេល',lgLate:'យឺត',todayIn:'ការចុះវត្តមានថ្ងៃនេះ',viewAll:'មើលទាំងអស់',thEmp:'បុគ្គលិក',thDept:'នាយកដ្ឋាន',thIn:'ម៉ោងចូល',thOut:'ម៉ោងចេញ',thStatus:'ស្ថានភាព',
+today:'ថ្ងៃនេះ',kEvent:'ព្រឹត្តិការណ៍',kLeave:'ច្បាប់',kHol:'ថ្ងៃឈប់សម្រាកសាធារណៈ',pending:'សំណើច្បាប់កំពុងរង់ចាំ',noEv:'គ្មានកម្មវិធីនៅថ្ងៃនេះទេ',live:'បានចុះវត្តមាន {n} នាក់ហើយ',
+teamH:'បុគ្គលិក',teamP:'',exportCsv:'ទាញយក CSV',addEmp:'បន្ថែមបុគ្គលិក',phSearchEmp:'ស្វែងរកតាមឈ្មោះ លេខសម្គាល់ ឬតួនាទី',fAll:'ទាំងអស់',fActive:'កំពុងធ្វើការ',fLeave:'ឈប់សម្រាក',allDepts:'គ្រប់នាយកដ្ឋាន',
+thId:'លេខសម្គាល់',thPos:'តួនាទី',thPhone:'ទូរស័ព្ទ',thJoined:'ចូលធ្វើការ',showing:'កំពុងបង្ហាញ {n} នាក់',
+backTeam:'ត្រឡប់ទៅបញ្ជីបុគ្គលិក',addH:'បន្ថែមបុគ្គលិក',addP:'ចុះឈ្មោះបុគ្គលិកថ្មី។ ប្រអប់ដែលមាន * ត្រូវតែបំពេញ។',secPhoto:'រូបថតប្រវត្តិរូប',secPhotoS:'JPG ឬ PNG មិនលើស ២ MB',upload:'ផ្ទុកឡើងរូបថត',photoHelp:'រូបថតរាងការ៉េ ដែលឃើញមុខច្បាស់ ល្អបំផុត។',
+secPers:'ព័ត៌មានផ្ទាល់ខ្លួន',secPersS:'ឈ្មោះដូចក្នុងអត្តសញ្ញាណប័ណ្ណ',lKh:'ឈ្មោះជាអក្សរខ្មែរ',lEn:'ឈ្មោះជាអក្សរឡាតាំង',phKh:'ឧ. ចាន់ សុខា',phEn:'ឧ. Chan Sokha',lGender:'ភេទ',gM:'ប្រុស',gF:'ស្រី',lDob:'ថ្ងៃខែឆ្នាំកំណើត',lNid:'លេខអត្តសញ្ញាណប័ណ្ណ',lPhone:'លេខទូរស័ព្ទ',lMail:'អ៊ីមែល',lAddr:'អាសយដ្ឋានផ្ទះ',phAddr:'ផ្ទះ ផ្លូវ សង្កាត់ ខណ្ឌ ខេត្ត/រាជធានី',
+secWork:'ការងារ',secWorkS:'តួនាទី នាយកដ្ឋាន និងម៉ោងធ្វើការ',lId:'លេខសម្គាល់បុគ្គលិក',idHelp:'បង្កើតដោយស្វ័យប្រវត្តិ',lJoin:'ថ្ងៃចូលធ្វើការ',lPos:'តួនាទី',phPos:'ឧ. គណនេយ្យករ',lDept:'នាយកដ្ឋាន',lMgr:'រាយការណ៍ទៅ',lType:'ប្រភេទកិច្ចសន្យា',tFull:'ពេញម៉ោង',tPart:'ក្រៅម៉ោង',tContract:'កិច្ចសន្យា',tIntern:'កម្មសិក្សា',lSched:'ម៉ោងធ្វើការ',sShift:'ធ្វើការជាវេន',schedHelp:'ការចុះវត្តមានក្រោយម៉ោង ០៩:០៥ ត្រូវបានកត់ថាយឺត សម្រាប់ម៉ោងធ្វើការ ០៨:០០។',
+secEmer:'អ្នកទាក់ទងពេលអាសន្ន',secEmerS:'អ្នកដែលត្រូវទូរស័ព្ទទៅ ពេលមានអ្វីកើតឡើងក្នុងពេលធ្វើការ',lEcName:'ឈ្មោះអ្នកទាក់ទង',lEcRel:'ទំនាក់ទំនង',rParent:'ឪពុកម្តាយ',rSpouse:'ប្តី/ប្រពន្ធ',rSibling:'បងប្អូន',rOther:'ផ្សេងៗ',lEcPhone:'ទូរស័ព្ទអ្នកទាក់ទង',
+secAcc:'គណនីចូលប្រើ',secAccS:'ជម្រើស។ អាចបង្កើតនៅពេលក្រោយក្នុងផ្នែកគណនី។',mkAcc:'បង្កើតគណនីចូលប្រើសម្រាប់បុគ្គលិកនេះ',mkAccS:'ពួកគេអាចចុះវត្តមានដោយ QR ការិយាល័យ និងស្នើសុំច្បាប់។',lUser:'ឈ្មោះអ្នកប្រើ',lRole:'តួនាទីក្នុងប្រព័ន្ធ',roleEmp:'បុគ្គលិក',roleAdm:'អ្នកគ្រប់គ្រង',lTmpPw:'ពាក្យសម្ងាត់បណ្តោះអាសន្ន',tmpHelp:'បុគ្គលិកត្រូវប្តូរវា នៅពេលចូលលើកដំបូង។',
+draftNote:'គ្មានអ្វីត្រូវបានរក្សាទុកទេ រហូតដល់អ្នកចុច រក្សាទុកបុគ្គលិក។',cancel:'បោះបង់',saveEmp:'រក្សាទុកបុគ្គលិក',idPrev:'ការមើលឡើងដំបូងនៃកាតបុគ្គលិក',active:'កំពុងធ្វើការ',ready:'ត្រៀមរក្សាទុក',newEmp:'បុគ្គលិកថ្មី',newEmpKh:'New employee',
+ck_kh:'ឈ្មោះជាអក្សរខ្មែរ',ck_en:'ឈ្មោះជាអក្សរឡាតាំង',ck_phone:'លេខទូរស័ព្ទ',ck_pos:'តួនាទី',ck_dept:'នាយកដ្ឋាន',saved:'បានរក្សាទុកបុគ្គលិក (ការមើលឡើងដំបូងប៉ុណ្ណោះ គ្មានអ្វីត្រូវបានរក្សាទុកពិតទេ)',missing:'សូមបំពេញប្រអប់ដែលត្រូវការជាមុនសិន',
+accH:'គណនី',accP:'គ្រប់គ្រងអ្នកដែលអាចចូលប្រើ តួនាទី និងសិទ្ធិពាក្យសម្ងាត់។',createAcc:'បង្កើតគណនី',aTotal:'គណនីសរុប',aTotalF:'',aAdm:'អ្នកគ្រប់គ្រង',aAdmF:'',aActive:'សកម្មក្នុងសប្តាហ៍នេះ',aActiveF:'',aLocked:'ត្រូវបានចាក់សោ',aLockedF:'',
+phSearchAcc:'ស្វែងរកតាមឈ្មោះអ្នកប្រើ ឬឈ្មោះ',thUser:'អ្នកប្រើ',thLinked:'បុគ្គលិកដែលភ្ជាប់',thLast:'ចូលចុងក្រោយ',recent:'សកម្មភាពចូលប្រើថ្មីៗ',policy:'គោលការណ៍ពាក្យសម្ងាត់',pMin:'ប្រវែងអប្បបរមា',pMix:'អក្សរ និងលេខ',required:'ចាំបាច់',pLock:'ចាក់សោក្រោយ',pLockV:'ព្យាយាមខុស ៥ ដង',pExp:'ពាក្យសម្ងាត់ផុតកំណត់',pExpV:'រៀងរាល់ ៩០ ថ្ងៃ',
+locked:'ត្រូវបានចាក់សោ',you:'អ្នក',unlock:'ដោះសោ',reset:'កំណត់ពាក្យសម្ងាត់ឡើងវិញ',resetDone:'បានរៀបចំតំណកំណត់ពាក្យសម្ងាត់ឡើងវិញ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',accMade:'បានបង្កើតគណនី (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',
+a_in:'{u} បានចូលប្រើ',a_fail:'ការព្យាយាមចូលខុស {n} ដង សម្រាប់ {u}',a_pw:'{u} បានប្តូរពាក្យសម្ងាត់',a_new:'បានបង្កើតគណនីសម្រាប់ {u}',
+office:'ការិយាល័យកណ្តាល ភ្នំពេញ',editProf:'កែប្រវត្តិរូប',tabInfo:'ព័ត៌មានផ្ទាល់ខ្លួន',tabWork:'ការងារ',tabSec:'សុវត្ថិភាព',viewing:'កំពុងមើល។ ចុច កែប្រវត្តិរូប ដើម្បីកែប្រែ។',editing:'កំពុងកែប្រែ។ ការផ្លាស់ប្តូរនឹងត្រូវរក្សាទុក នៅពេលអ្នកចុច រក្សាទុកការកែប្រែ។',editNote:'មានតែអ្នកគ្រប់គ្រងប៉ុណ្ណោះ ដែលអាចកែតួនាទី និងលេខសម្គាល់បុគ្គលិកបាន។',saveCh:'រក្សាទុកការកែប្រែ',saveOk:'បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិរូប (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',roLocked:'គ្រប់គ្រងដោយអ្នកគ្រប់គ្រង',dHR:'ធនធានមនុស្ស',lLoc:'ទីតាំងធ្វើការ',
+chPw:'ប្តូរពាក្យសម្ងាត់',pwLast:'',curPw:'ពាក្យសម្ងាត់បច្ចុប្បន្ន',newPw:'ពាក្យសម្ងាត់ថ្មី',conPw:'បញ្ជាក់ពាក្យសម្ងាត់ថ្មី',pwHint:'ប្រើយ៉ាងតិច ១០ តួអក្សរ ដោយមានអក្សរ និងលេខ។',updPw:'ធ្វើបច្ចុប្បន្នភាពពាក្យសម្ងាត់',pwOk:'បានប្តូរពាក្យសម្ងាត់ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',pwMis:'ពាក្យសម្ងាត់មិនដូចគ្នាទេ',pwWeak:'ខ្សោយ',pwFair:'មធ្យម',pwStrong:'ខ្លាំង',
+attSum:'វត្តមានក្នុងខែនេះ',attRate:'អត្រាវត្តមាន',days:'ថ្ងៃ',leaveBal:'សមតុល្យច្បាប់',annual:'ច្បាប់ប្រចាំឆ្នាំ',sick:'ច្បាប់ឈឺ',special:'ច្បាប់ពិសេស',
+mpT:'ប្តូររូបថតប្រវត្តិរូប',mpP:'សូមជ្រើសរើសរូបថតច្បាស់ ដែលឃើញមុខត្រង់។',dropT:'អូសរូបថតមកទីនេះ',dropOr:'ឬ',browse:'រកមើលឯកសារ',dropH:'JPG ឬ PNG មិនលើស ២ MB',prevT:'មើលជាមុន',prevH:'នេះជារបៀបដែលរូបថតរបស់អ្នកបង្ហាញក្នុងកម្មវិធី។',rmPhoto:'លុបរូបថត',savePhoto:'រក្សាទុករូបថត',photoOk:'បានប្តូររូបថត',photoBad:'សូមជ្រើសរើស JPG ឬ PNG ដែលតូចជាង ២ MB',
+delT:'ដកបុគ្គលិកនេះចេញ?',delTxt:'{n} និងកំណត់ត្រាវត្តមានទាំងអស់ នឹងត្រូវដកចេញ។ មិនអាចត្រឡប់វិញបានទេ។',delOk:'បាទ/ចាស ដកចេញ',removed:'បានដកបុគ្គលិកចេញ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',
+maP:'ផ្តល់សិទ្ធិចូលប្រើ Staff Tracker ដល់បុគ្គលិក។',chooseEmp:'បុគ្គលិក',
+st_ok:'ទាន់ពេល',st_late:'យឺត',st_leave:'ឈប់សម្រាក',st_absent:'អវត្តមាន',st_active:'កំពុងធ្វើការ',
+d0:'ធនធានមនុស្ស',d1:'ហិរញ្ញវត្ថុ',d2:'ប្រតិបត្តិការ',d3:'បច្ចេកវិទ្យា',d4:'លក់',d5:'ដឹកជញ្ជូន',
+lvAnnual:'ប្រចាំឆ្នាំ',lvSick:'ឈឺ',lvSpecial:'ពិសេស',approve:'អនុម័ត',reject:'បដិសេធ',lvDays:'{n} ថ្ងៃ',lvDay1:'1 ថ្ងៃ',day1:'ថ្ងៃ',lvDone:'បានធ្វើបច្ចុប្បន្នភាពសំណើ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',
+ev_meet:'ប្រជុំក្រុម',ev_train:'ការបណ្តុះបណ្តាលសុវត្ថិភាព',ev_payroll:'ថ្ងៃបិទបញ្ជីប្រាក់ខែ',ev_hol1:'ទិវាចូលឆ្នាំសកល',ev_hol2:'ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍',ev_leave:'ឈប់សម្រាក {n} នាក់',ev_review:'ការវាយតម្លៃប្រចាំត្រីមាស',ev_party:'ពិសាអាហារចុងឆ្នាំ',
+months:['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'],dow:['ច','អ','ព','ព្រ','សុ','ស','អា'],dowFull:['ច័ន្ទ','អង្គារ','ពុធ','ព្រហស្បតិ៍','សុក្រ','សៅរ៍','អាទិត្យ'],
+nm:'កំពុងបង្ហាញ {n} នាក់'
+}};
+</script>
+<script>
+"use strict";
+/* ---------------- helpers & state ---------------- */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let lang=store.get('st-lang')==='km'?'km':'en';
+const t=(k,v)=>{let s=(T[lang][k]??T.en[k]??k);if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
+const NOW=new Date();
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
+const ico=(id,c='ico sm')=>`<svg class="${c}"><use href="#i-${id}"/></svg>`;
+
+function toast(key,raw){
+  const w=$('#toasts'),n=el('div','toast',ico('check','ico')+'<span></span>');
+  $('span',n).textContent=raw||t(key);w.appendChild(n);setTimeout(()=>n.remove(),3200);
+}
+
+/* ---------------- data (sample only) ---------------- */
+const E=[];
+const nameOf=e=>lang==='km'?e.kh:e.en, subOf=e=>lang==='km'?e.en:e.kh;
+const av=(e,big)=>`<span class="av ${big?'lg ':''}${e.c}">${(lang==='km'?e.kh:e.en).trim().charAt(0)}</span>`;
+const person=e=>`<div class="person">${av(e)}<div style="min-width:0"><b>${nameOf(e)}</b><small>${subOf(e)}</small></div></div>`;
+const chip=s=>`<span class="chip ${s==='ok'?'ok':s}">${t('st_'+s)}</span>`;
+
+const HOL={'1-1':['International New Year','ទិវាចូលឆ្នាំសកល'],'1-7':['Victory over Genocide Day','ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍'],'3-8':["International Women's Day",'ទិវាអន្តរជាតិនារី'],'4-14':['Khmer New Year','ពិធីបុណ្យចូលឆ្នាំថ្មី'],'4-15':['Khmer New Year','ពិធីបុណ្យចូលឆ្នាំថ្មី'],'4-16':['Khmer New Year','ពិធីបុណ្យចូលឆ្នាំថ្មី'],'5-1':['International Labour Day','ទិវាពលកម្មអន្តរជាតិ'],'10-29':['Coronation Day','ព្រះរាជពិធីគ្រងព្រះបរមរាជសម្បត្តិ'],'11-9':['Independence Day','ទិវាបុណ្យឯករាជ្យជាតិ']};
+const key=(y,m,d)=>`${y}-${m+1}-${d}`;
+const FIX={};
+function eventsFor(y,m,d){
+  const out=[],k=key(y,m,d),h=HOL[(m+1)+'-'+d];
+  if(h)out.push({t:'h',title:h[lang==='km'?1:0],time:''});
+  (FIX[k]||[]).forEach(([ty,tk,x])=>out.push({t:ty,title:ty==='l'?t(tk,{n:x}):t(tk),time:ty==='l'?'':x}));
+  
+  return out;
+}
+
+/* ---------------- language & theme ---------------- */
+function applyLang(){
+  document.documentElement.lang=lang==='km'?'km':'en';
+  $$('[data-i18n]').forEach(n=>n.textContent=t(n.dataset.i18n));
+  $$('[data-i18n-html]').forEach(n=>n.innerHTML=t(n.dataset.i18nHtml));
+  $$('[data-ph]').forEach(n=>n.placeholder=t(n.dataset.ph));
+  $$('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+  renderAll();
+}
+function setTheme(th){
+  if(th)document.documentElement.setAttribute('data-theme',th);
+  const dark=document.documentElement.getAttribute('data-theme')==='dark'||(!document.documentElement.hasAttribute('data-theme')&&matchMedia('(prefers-color-scheme:dark)').matches);
+  $('#themeBtn use').setAttribute('href',dark?'#i-sun':'#i-moon');
+  const m=document.querySelector('meta[name=theme-color]');
+  return dark;
+}
+
+/* ---------------- routing ---------------- */
+const VIEWS=['dashboard','team','add','accounts','profile'];
+const NAVMAP={dashboard:'dashboard',team:'team',add:'team',accounts:'accounts',profile:'profile'};
+function show(v,keep){
+  if(!VIEWS.includes(v))v='dashboard';
+  $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  $$('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.go===NAVMAP[v]));
+  $$('#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.go===NAVMAP[v]));
+  $('#pageTitle').textContent=t('t_'+v);$('#pageSub').textContent=t('s_'+v);
+  document.body.classList.remove('nav-open');
+  if(!keep)window.scrollTo(0,0);
+}
+function go(v){ if(location.hash!=='#'+v)location.hash=v; else show(v); }
+function route(){show((location.hash||'#dashboard').slice(1))}
+
+/* ---------------- dashboard ---------------- */
+function renderDash(){
+  const h=NOW.getHours(),g=h<12?'greetM':h<18?'greetA':'greetE';
+  $('#greet').textContent=t(g);
+  $('#todayLine').textContent=fmtDate(NOW);
+  // last 7 working days
+  const days=[];let d=new Date(NOW);
+  while(days.length<7){ if(d.getDay()!==0&&d.getDay()!==6)days.unshift(new Date(d)); d.setDate(d.getDate()-1); }
+  const vals=days.map(x=>sameDay(x,NOW)?[E.filter(e=>e.s==='ok').length,E.filter(e=>e.s==='late').length]:[0,0]);
+  $('#bars').innerHTML=days.map((dt,i)=>{const [a,b]=vals[i];const tot=a+b;return `<div class="bar${i===6&&sameDay(dt,NOW)?' today':''}" title="${a} / ${b}"><i class="b" style="height:${b/Math.max(1,E.length)*100}%"></i><i class="a has-b" style="height:${a/Math.max(1,E.length)*100}%"></i></div>`}).join('');
+  $('#barx').innerHTML=days.map((dt,i)=>`<span class="${sameDay(dt,NOW)?'today':''}">${t('dow')[(dt.getDay()+6)%7]}</span>`).join('');
+  const rows=E.filter(e=>e.s!=='leave').slice(0,6);
+  $('#todayRows').innerHTML=rows.map(e=>`<tr><td>${person(e)}</td><td>${t('d'+e.d)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${e.s==='absent'?`<span class="chip absent">${t('sAbsent')}</span>`:chip(e.s)}</td></tr>`).join('');
+  $('#liveCount').textContent=t('live',{n:E.filter(e=>e.i!=='—').length});
+  renderLeaveList();
+}
+const LEAVE=[];
+function renderLeaveList(){
+  const box=$('#leaveList');box.innerHTML='';
+  LEAVE.forEach((l,i)=>{const e=E[l.e];const it=el('div','it',`${av(e)}<div class="person" style="display:block;min-width:0"><b style="font-weight:600;display:block">${nameOf(e)}</b><small style="color:var(--muted);font-size:12.5px">${t(l.type)} · ${l.d===1?t('lvDay1'):t('lvDays',{n:l.d})} · ${l.r}</small></div><div class="row-act" style="margin-left:auto"><button class="mini del" aria-label="${t('reject')}" title="${t('reject')}">${ico('x')}</button><button class="mini" aria-label="${t('approve')}" title="${t('approve')}" style="color:var(--accent-ink)">${ico('check')}</button></div>`);
+    const [rej,app]=$$('button',it);
+    [rej,app].forEach(b=>b.onclick=()=>{LEAVE.splice(LEAVE.indexOf(l),1);renderLeaveList();toast('lvDone')});
+    box.appendChild(it)});
+  if(!LEAVE.length)box.appendChild(el('div','it empty','—'));
+}
+const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+function fmtDate(d){
+  const di=(d.getDay()+6)%7;
+  return lang==='km'?`${T.km.dowFull[di]} ទី${d.getDate()} ខែ${T.km.months[d.getMonth()]} ឆ្នាំ${d.getFullYear()}`
+    :`${T.en.dowFull[di]}, ${d.getDate()} ${T.en.months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/* ---------------- calendar ---------------- */
+let cy=NOW.getFullYear(),cm=NOW.getMonth(),sel=new Date(NOW);
+function renderCal(){
+  $('#calTitle').textContent=lang==='km'?`${T.km.months[cm]} ${cy}`:`${T.en.months[cm]} ${cy}`;
+  const g=$('#calGrid');g.innerHTML='';
+  t('dow').forEach((d,i)=>g.appendChild(el('div','dow'+(i>4?' we':''),d)));
+  const first=new Date(cy,cm,1),lead=(first.getDay()+6)%7,dim=new Date(cy,cm+1,0).getDate(),prevDim=new Date(cy,cm,0).getDate();
+  for(let i=0;i<42;i++){
+    let day,mm=cm,yy=cy,out=false;
+    if(i<lead){day=prevDim-lead+i+1;mm=cm-1;out=true}else if(i>=lead+dim){day=i-lead-dim+1;mm=cm+1;out=true}else day=i-lead+1;
+    const dt=new Date(yy,mm,day),ev=eventsFor(dt.getFullYear(),dt.getMonth(),dt.getDate());
+    const b=el('button','day'+(out?' out':'')+((i%7)>4?' we':'')+(sameDay(dt,NOW)?' today':'')+(sameDay(dt,sel)?' sel':''));
+    b.type='button';b.setAttribute('aria-label',fmtDate(dt));b.innerHTML=`${day}`+(ev.length&&!out?`<span class="dots">${ev.slice(0,3).map(x=>`<i class="${x.t==='h'?'h':x.t==='l'?'l':''}"></i>`).join('')}</span>`:'');
+    b.onclick=()=>{sel=dt;if(out){cy=dt.getFullYear();cm=dt.getMonth()}renderCal()};
+    g.appendChild(b);
+  }
+  const ev=eventsFor(sel.getFullYear(),sel.getMonth(),sel.getDate()),a=$('#agenda');
+  a.innerHTML=`<h3>${fmtDate(sel)}</h3>`+(ev.length?ev.map(x=>`<div class="ev ${x.t}"><span class="bar-c"></span><div><b>${x.title}</b>${x.time?`<small class="tnum">${x.time}</small>`:''}</div></div>`).join(''):`<div class="empty">${t('noEv')}</div>`);
+}
+$('#calPrev').onclick=()=>{cm--;if(cm<0){cm=11;cy--}renderCal()};
+$('#calNext').onclick=()=>{cm++;if(cm>11){cm=0;cy++}renderCal()};
+$('#calToday').onclick=()=>{cy=NOW.getFullYear();cm=NOW.getMonth();sel=new Date(NOW);renderCal()};
+</script>
+<script>
+"use strict";
+/* ---------------- team ---------------- */
+let empF='all',empQ='',deptF='';
+function fillDepts(){
+  const s=$('#deptSel'),v=s.value;s.innerHTML=`<option value="">${t('allDepts')}</option>`+[0,1,2,3,4,5].map(i=>`<option value="${i}">${t('d'+i)}</option>`).join('');s.value=v;
+  const f=$('#f-dept'),fv=f.value;f.innerHTML=`<option value="" disabled selected hidden>—</option>`+[0,1,2,3,4,5].map(i=>`<option value="${i}">${t('d'+i)}</option>`).join('');f.value=fv;
+}
+function renderTeam(){
+  const q=empQ.toLowerCase();
+  const rows=E.filter(e=>(!q||(e.kh+e.en+e.id+e.pos[0]+e.pos[1]).toLowerCase().includes(q))&&(deptF===''||String(e.d)===deptF)&&(empF==='all'||(empF==='leave'?e.s==='leave':e.s!=='leave')));
+  $('#empRows').innerHTML=rows.map(e=>`<tr><td>${person(e)}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td>${e.pos[lang==='km'?1:0]}</td><td>${t('d'+e.d)}</td><td class="tnum">${e.ph}</td><td class="tnum">${e.j}</td><td>${e.s==='leave'?chip('leave'):`<span class="chip ok">${t('st_active')}</span>`}</td><td class="r"><span class="row-act"><button class="mini" data-view aria-label="${t('nProf')}" title="${t('nProf')}">${ico('eye')}</button><button class="mini" data-view aria-label="${t('editProf')}" title="${t('editProf')}">${ico('edit')}</button><button class="mini del" data-del="${e.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`).join('')||`<tr><td colspan="8" class="empty" style="text-align:center;padding:28px">—</td></tr>`;
+  $('#empCount').textContent=t('nm',{n:rows.length});
+  $$('#empRows [data-view]').forEach(b=>b.onclick=()=>go('profile'));
+  $$('#empRows [data-del]').forEach(b=>b.onclick=()=>{const e=E.find(x=>x.id===b.dataset.del);$('#delTxt').textContent=t('delTxt',{n:nameOf(e)});$('#delOk').dataset.id=e.id;openM('m-del')});
+}
+$('#empSearch').oninput=e=>{empQ=e.target.value;renderTeam()};
+$('#deptSel').onchange=e=>{deptF=e.target.value;renderTeam()};
+$('#empSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;empF=b.dataset.f;$$('#empSeg button').forEach(x=>x.classList.toggle('on',x===b));renderTeam()};
+$('#delOk').onclick=()=>{const i=E.findIndex(x=>x.id===$('#delOk').dataset.id);if(i>-1)E.splice(i,1);closeM();renderTeam();renderDash();toast('removed')};
+
+/* ---------------- add employee ---------------- */
+const REQ=[['f-kh','ck_kh'],['f-en','ck_en'],['f-phone','ck_phone'],['f-pos','ck_pos'],['f-dept','ck_dept']];
+function renderAdd(){
+  const kh=$('#f-kh').value.trim(),en=$('#f-en').value.trim(),pos=$('#f-pos').value.trim(),dept=$('#f-dept').value;
+  const first=(en||kh||'?').charAt(0).toUpperCase();
+  [$('#pvAv'),$('#addAv')].forEach(a=>{if(!a.querySelector('img'))a.textContent=first});
+  $('#pvEn').textContent=en||t('newEmp');$('#pvKh').textContent=kh||'';
+  $('#pvPos').textContent=pos||'—';$('#pvDept').textContent=dept===''?'—':t('d'+dept);
+  const jd=$('#f-join').value?new Date($('#f-join').value+'T00:00:00'):null;$('#pvJoin').textContent=jd?`${jd.getDate()} ${T.en.months[jd.getMonth()].slice(0,3)} ${jd.getFullYear()}`:'—';
+  let done=0;
+  $('#checklist').innerHTML=REQ.map(([id,k])=>{const ok=$('#'+id).value.trim()!=='';if(ok)done++;return `<div class="${ok?'done':''}"><span class="ck">${ico('check','ico sm')}</span>${t(k)}</div>`}).join('');
+  $('#readyCt').textContent=`${done} / ${REQ.length}`;
+  $('#accFields').style.display=$('#mkAcc').checked?'':'none';
+}
+$$('#v-add input,#v-add select,#v-add textarea').forEach(i=>i.addEventListener('input',renderAdd));
+$('#f-en').addEventListener('input',e=>{const u=e.target.value.trim().toLowerCase().split(/\s+/).reverse().join('.');$('#f-user').value=u});
+$('#saveEmp').onclick=()=>{
+  if(REQ.some(([id])=>$('#'+id).value.trim()==='')){toast('missing');const bad=REQ.find(([id])=>$('#'+id).value.trim()==='');$('#'+bad[0]).focus();return}
+  toast('saved');setTimeout(()=>go('team'),700);
+};
+
+/* ---------------- accounts ---------------- */
+const ACC=[];
+let accF='all',accQ='';
+function renderAcc(){
+  const q=accQ.toLowerCase();
+  const rows=ACC.filter(a=>(accF==='all'||a.role===accF)&&(!q||(a.u+E[a.e].en+E[a.e].kh).toLowerCase().includes(q)));
+  $('#accRows').innerHTML=rows.map(a=>{const e=E[a.e];return `<tr><td><div class="person">${av(e)}<div style="min-width:0"><b>${a.u}${a.me?` <span class="chip plain" style="height:20px;font-size:11px;margin-left:4px">${t('you')}</span>`:''}</b><small>${nameOf(e)}</small></div></div></td><td>${a.role==='admin'?`<span class="chip role">${t('roleAdm')}</span>`:`<span class="chip plain">${t('roleEmp')}</span>`}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td class="tnum">${a.last[lang==='km'?1:0]}</td><td>${a.st==='locked'?`<span class="chip absent">${t('locked')}</span>`:`<span class="chip ok">${t('st_active')}</span>`}</td><td class="r"><span class="row-act">${a.st==='locked'?`<button class="mini" data-unlock aria-label="${t('unlock')}" title="${t('unlock')}" style="color:var(--accent-ink);border-color:var(--line)">${ico('unlock')}</button>`:''}<button class="mini" data-reset aria-label="${t('reset')}" title="${t('reset')}">${ico('key')}</button>${a.me?'':`<button class="mini del" data-adel="${a.u}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button>`}</span></td></tr>`}).join('');
+  $('#accCount').textContent=t('nm',{n:rows.length}).replace('48','41').replace('៤៨','៤១');
+  $$('#accRows [data-reset]').forEach(b=>b.onclick=()=>toast('resetDone'));
+  $$('#accRows [data-unlock]').forEach(b=>b.onclick=()=>{ACC.find(a=>a.st==='locked').st='active';renderAcc();toast('saveOk')});
+  $$('#accRows [data-adel]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.adel);$('#delTxt').textContent=t('delTxt',{n:a.u});$('#delOk').dataset.id='';openM('m-del')});
+  const act=[];
+  $('#activity').innerHTML=act.map(([k,u,n,c,w])=>`<div class="act"><span class="pin ${c==='ok'?'':c}">${ico(k==='fail'?'alert':k==='pw'?'lock':k==='new'?'plus':'check')}</span><div><b>${t('a_'+k,{u,n})}</b><small>${w}</small></div></div>`).join('');
+}
+$('#accSearch').oninput=e=>{accQ=e.target.value;renderAcc()};
+$('#accSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;accF=b.dataset.f;$$('#accSeg button').forEach(x=>x.classList.toggle('on',x===b));renderAcc()};
+$('#accOk').onclick=()=>{closeM();toast('accMade')};
+
+/* ---------------- profile ---------------- */
+function renderProfile(){
+  const kh=$('#p-kh').value,en=$('#p-en').value;
+  $('#profName').textContent=lang==='km'?kh:en;
+  $('#profSub').textContent=``;
+  const rowsC=[];
+  const wk=lang==='km'?T.km.dow:T.en.dow;
+  $('#miniCal').innerHTML=wk.map(d=>`<span class="help" style="text-align:center;font-size:11px">${d}</span>`).join('')+rowsC.map(r=>[...r,'n','n']).flat().map(c=>`<i class="${c==='f'?'':c}"></i>`).join('');
+}
+function setEdit(on){
+  $$('.pf').forEach(i=>i.readOnly=!on);
+  $('#editBar').hidden=!on;$('#editBtn').hidden=on;
+  $('#editHint').textContent=t(on?'editing':'viewing');
+  if(on)$('#p-kh').focus();
+}
+$('#editBtn').onclick=()=>{$('#profTabs button').click();setEdit(true)};
+$('#editCancel').onclick=()=>setEdit(false);
+$('#editSave').onclick=()=>{setEdit(false);renderProfile();toast('saveOk')};
+$('#profTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#profTabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.pane))};
+$('#s-new').oninput=()=>{
+  const v=$('#s-new').value;let s=0;if(v.length>=10)s++;if(/[a-z]/i.test(v)&&/\d/.test(v))s++;if(/[^a-z0-9]/i.test(v)&&v.length>=10)s++;
+  const bar=$('#pwBar');bar.style.width=v?(s===0?18:s===1?45:s===2?72:100)+'%':'0';bar.parentElement.className='meter'+(s<2?' d':s===2?' w':'');
+  $('#pwHelp').textContent=v?t(s<2?'pwWeak':s===2?'pwFair':'pwStrong'):t('pwHint');
+};
+$('#pwSave').onclick=()=>{ if($('#s-new').value!==$('#s-con').value){toast('pwMis');return} toast('pwOk') };
+
+/* ---------------- modals & photo ---------------- */
+let photoTarget='profile',pendingPhoto=null,lastFocus=null;
+function openM(id){lastFocus=document.activeElement;const m=$('#'+id);m.classList.add('on');(m.querySelector('input:not([hidden]),select,button.btn'))?.focus()}
+function closeM(){$$('.scrim.on').forEach(m=>m.classList.remove('on'));lastFocus?.focus?.()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();document.body.classList.remove('nav-open')}});
+$$('.scrim').forEach(m=>m.addEventListener('mousedown',e=>{if(e.target===m)closeM()}));
+$$('[data-close]').forEach(b=>b.onclick=closeM);
+$$('[data-open]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.open==='m-photo'){photoTarget=b.dataset.target;pendingPhoto=null;resetCrop()}
+  openM(b.dataset.open)});
+function resetCrop(){
+  const c=$('#cropAv');c.innerHTML='';
+  const src=photoTarget==='add'?$('#addAv'):$('#profAv'),img=src.querySelector('img');
+  if(img){const i=new Image();i.src=img.src;c.appendChild(i)}else c.textContent=photoTarget==='add'?($('#addAv').textContent||'?'):'A';
+}
+function loadFile(f){
+  if(!f||!/^image\/(png|jpeg)$/.test(f.type)||f.size>2*1024*1024){toast('photoBad');return}
+  const r=new FileReader();r.onload=()=>{pendingPhoto=r.result;const i=new Image();i.src=r.result;const c=$('#cropAv');c.innerHTML='';c.appendChild(i)};r.readAsDataURL(f);
+}
+$('#file').onchange=e=>loadFile(e.target.files[0]);
+const drop=$('#drop');
+['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+$('#rmPhoto').onclick=()=>{pendingPhoto='';$('#cropAv').innerHTML=photoTarget==='add'?($('#addAv').textContent||'?'):'A'};
+$('#savePhoto').onclick=()=>{
+  if(pendingPhoto!==null){
+    const targets=photoTarget==='add'?[$('#addAv'),$('#pvAv')]:[$('#profAv'),$('.me .av')];
+    targets.forEach(a=>{a.innerHTML='';if(pendingPhoto){const i=new Image();i.src=pendingPhoto;a.appendChild(i)}else{a.textContent=photoTarget==='add'?'?':'A'}});
+    if(photoTarget==='add')renderAdd();
+  }
+  closeM();toast('photoOk');
+};
+
+/* ---------------- shell wiring ---------------- */
+$$('[data-go]').forEach(a=>a.addEventListener('click',e=>{
+  e.preventDefault();const v=a.dataset.go;
+  if(v==='x'){toast('tNA');document.body.classList.remove('nav-open');return}
+  go(v)}));
+$$('[data-toast]').forEach(b=>b.addEventListener('click',()=>toast(b.dataset.toast)));
+$('#menuBtn').onclick=()=>document.body.classList.toggle('nav-open');
+$('#navScrim').onclick=()=>document.body.classList.remove('nav-open');
+$$('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;store.set('st-lang',lang);applyLang()});
+$('#themeBtn').onclick=()=>{const dark=setTheme();const n=dark?'light':'dark';setTheme(n);store.set('st-theme',n)};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#gSearch').focus()}});
+window.addEventListener('hashchange',route);
+
+function renderAll(){fillDepts();renderDash();renderCal();renderTeam();renderAdd();renderAcc();renderProfile();show((location.hash||'#dashboard').slice(1),true)}
+const savedTheme=store.get('st-theme');if(savedTheme==='dark'||savedTheme==='light')document.documentElement.setAttribute('data-theme',savedTheme);
+setTheme();applyLang();
+</script>
+
+<script>
+/* Staff Tracker add-on: ដាក់ក្រោយ <script> ចុងក្រោយ, មុន </body> */
+"use strict";
+(()=>{
+const KEY='st-data-v2';
+const day=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const hm=()=>new Date().toTimeString().slice(0,5);
+const clean=s=>String(s).replace(/[<>&"]/g,'').trim();
+const L=(en,km)=>lang==='km'?km:en;
+const byId=id=>E.find(e=>e.id===id);
+
+/* ---- load ---- */
+let D=null;try{D=JSON.parse(store.get(KEY))}catch(e){}
+if(D){E.splice(0,E.length,...D.E);ACC.splice(0,ACC.length,...D.ACC)}
+else{ACC.forEach(a=>a.eid=E[a.e].id);
+  D={day:day(),next:1,qr:'',prof:{},photo:'',leaves:LEAVE.map((l,n)=>({n,eid:E[l.e].id,type:l.type,d:l.d,r:l.r,status:'Pending'}))}}
+if(D.day!==day()){D.day=day();E.forEach(e=>{e.i=e.o='—';if(e.s!=='leave')e.s='absent'})}
+const save=()=>{}; // មិនរក្សាទិន្នន័យបុគ្គលិកក្នុង browser
+const sync=()=>{for(let i=ACC.length-1;i>=0;i--){const a=ACC[i];a.e=E.findIndex(e=>e.id===a.eid);if(a.e<0)ACC.splice(i,1)}
+  D.leaves=D.leaves.filter(l=>byId(l.eid))};
+
+/* ---- new views ---- */
+const head=(h,btn)=>`<div class="page-head"><div><h2>${h}</h2></div><div class="actions">${btn}</div></div>`;
+const table=(cols,rows)=>`<div class="card"><div class="tbl-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+const btn=(act,id,txt,cls='ghost sm')=>`<button class="btn ${cls}" data-act="${act}" data-id="${id}">${txt}</button>`;
+['attendance','leave','qr'].forEach(v=>{
+  const s=el('section','view');s.id='v-'+v;$('.content').appendChild(s);VIEWS.push(v);NAVMAP[v]=v;
+  $(`#nav a[href="#${v}"]`).dataset.go=v});
+Object.assign(T.en,{t_attendance:'Attendance',s_attendance:'Today’s records',t_leave:'Leave',s_leave:'Requests and approvals',t_qr:'Office QR',s_qr:'Check-in code'});
+Object.assign(T.km,{t_attendance:'វត្តមាន',s_attendance:'កំណត់ត្រាថ្ងៃនេះ',t_leave:'ច្បាប់',s_leave:'សំណើ និងការអនុម័ត',t_qr:'QR ការិយាល័យ',s_qr:'កូដចុះវត្តមាន'});
+
+function views(){
+  $('#v-attendance').innerHTML=head(t('t_attendance'),btn('csv','',t('exportCsv')))+table([t('thEmp'),t('thIn'),t('thOut'),t('thStatus'),''],
+    E.map(e=>`<tr><td>${person(e)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${chip(e.s)}</td><td class="r">${e.s==='leave'?'':e.i==='—'?btn('in',e.id,L('Check in','ចូល'),'sm'):e.o==='—'?btn('out',e.id,L('Check out','ចេញ')):''}</td></tr>`).join(''));
+  $('#v-leave').innerHTML=head(t('t_leave'),'')+
+    `<div class="card"><div class="toolbar"><select class="sel" id="lv-e">${E.map(e=>`<option value="${e.id}">${nameOf(e)}</option>`).join('')}</select><select class="sel" id="lv-t">${['lvAnnual','lvSick','lvSpecial'].map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select><input class="inp" type="date" id="lv-a" style="width:160px" value="${day()}"><input class="inp" type="date" id="lv-b" style="width:160px" value="${day()}">${btn('req','',L('Request leave','ស្នើសុំច្បាប់'),'')}</div></div>`+
+    table([t('thEmp'),L('Type','ប្រភេទ'),L('Dates','កាលបរិច្ឆេទ'),t('thStatus'),''],
+    D.leaves.map(l=>`<tr><td>${person(byId(l.eid))}</td><td>${t(l.type)}</td><td>${l.r}</td><td><span class="chip ${{Pending:'late',Approved:'ok',Rejected:'absent'}[l.status]}">${{Pending:L('Pending','រង់ចាំ'),Approved:L('Approved','បានអនុម័ត'),Rejected:L('Rejected','បានបដិសេធ')}[l.status]}</span></td><td class="r">${l.status==='Pending'?btn('Approved',l.n,t('approve'),'sm')+' '+btn('Rejected',l.n,t('reject')):''}</td></tr>`).join(''));
+  $('#v-qr').innerHTML=head(t('t_qr'),btn('qr','',L('New code','បង្កើតកូដថ្មី'),''))+`<div class="card card-b" style="display:grid;place-items:center"><div id="qrBox" style="background:#fff;padding:16px;border-radius:12px"></div></div>`;
+  drawQR();
+}
+function drawQR(){
+  if(!D.qr)D.qr='STAFF-'+Math.random().toString(36).slice(2,10);
+  const b=$('#qrBox');if(!b)return;b.innerHTML='';
+  if(window.QRCode)new QRCode(b,{text:D.qr,width:220,height:220});else b.textContent=D.qr;
+}
+const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=drawQR;document.head.appendChild(s);
+
+/* ---- keep original renders, add sync + save ---- */
+const dash0=renderDash,team0=renderTeam,acc0=renderAcc,list0=renderLeaveList,all0=renderAll;
+const counts=()=>{const n=D.leaves.filter(l=>l.status==='Pending').length;$('#nav .count').textContent=n;$('#v-dashboard .card-h .chip.late').textContent=n};
+renderLeaveList=()=>{
+  const p=D.leaves.filter(l=>l.status==='Pending');
+  LEAVE.splice(0,LEAVE.length,...p.map(l=>({...l,e:E.findIndex(e=>e.id===l.eid)})));list0();
+  $$('#leaveList .row-act').forEach((r,i)=>$$('button',r).forEach((b,j)=>b.onclick=()=>decide(p[i].n,j?'Approved':'Rejected')));counts()};
+renderDash=()=>{sync();dash0();save()};
+renderTeam=()=>{sync();team0();save()};
+renderAcc=()=>{sync();acc0();
+  $('#a-emp').innerHTML=E.filter(e=>!ACC.some(a=>a.eid===e.id)).map(e=>`<option value="${e.id}">${nameOf(e)}</option>`).join('');save()};
+renderAll=()=>{sync();all0();views();save()};
+const refresh=()=>{renderAll();toast('saveOk')};
+function decide(n,status){D.leaves.find(l=>l.n===+n).status=status;refresh()}
+
+/* ---- actions ---- */
+$('.content').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;
+  const {act,id}=b.dataset,e=byId(id);
+  if(act==='in'){e.i=hm();e.s=e.i>'09:05'?'late':'ok';refresh()}
+  else if(act==='out'){e.o=hm();refresh()}
+  else if(act==='Approved'||act==='Rejected')decide(id,act);
+  else if(act==='qr'){D.qr='';drawQR();save()}
+  else if(act==='req'){const a=$('#lv-a').value,z=$('#lv-b').value;if(!a||z<a)return toast('',L('Check the dates','សូមពិនិត្យកាលបរិច្ឆេទ'));
+    D.leaves.push({n:Date.now(),eid:$('#lv-e').value,type:$('#lv-t').value,d:(new Date(z)-new Date(a))/864e5+1,r:a+' – '+z,status:'Pending'});refresh()}
+  else if(act==='csv')csv();
+});
+function csv(){
+  const u=URL.createObjectURL(new Blob(['\ufeffID,Name,Check-in,Check-out,Status\n'+E.map(e=>[e.id,e.en,e.i,e.o,e.s].join(',')).join('\n')],{type:'text/csv'}));
+  const a=el('a');a.href=u;a.download=`attendance-${day()}.csv`;a.click();URL.revokeObjectURL(u);
+}
+$$('[data-toast="tExport"],[data-toast="tManual"]').forEach(b=>b.replaceWith(Object.assign(b.cloneNode(true),{onclick:b.dataset.toast==='tExport'?csv:()=>go('attendance')})));
+
+$('#saveEmp').onclick=()=>{
+  const miss=REQ.find(([id])=>!$('#'+id).value.trim());
+  if(miss){toast('missing');$('#'+miss[0]).focus();return}
+  const v=id=>clean($('#'+id).value),eid='ST-'+String(D.next++).padStart(4,'0');
+  const j=new Date(($('#f-join').value||day())+'T00:00');
+  E.push({id:eid,kh:v('f-kh'),en:v('f-en'),pos:[v('f-pos'),v('f-pos')],d:+v('f-dept'),ph:v('f-phone'),j:j.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}),s:'absent',i:'—',o:'—',c:'c'+(1+E.length%6)});
+  const u=v('f-user');if($('#mkAcc').checked&&u&&!ACC.some(a=>a.u===u))ACC.push({u,eid,role:$('#f-role').selectedIndex?'admin':'employee',last:['—','—'],st:'active'});
+  ['f-kh','f-en','f-phone','f-pos','f-user','f-mail','f-addr','f-nid','f-ec','f-ep'].forEach(i=>{const node=$('#'+i);if(node)node.value='';});
+  $('#f-id').value='ST-'+String(D.next).padStart(4,'0');$('#pvId').textContent=$('#f-id').value;
+  renderAll();toast('saved');go('team');
+};
+$('#accOk').onclick=()=>{
+  const u=clean($('#a-user').value),eid=$('#a-emp').value;
+  if(!u||!eid||ACC.some(a=>a.u===u))return toast('',L('Username is empty or taken','ឈ្មោះអ្នកប្រើទទេ ឬមានរួចហើយ'));
+  ACC.push({u,eid,role:$('#a-role').selectedIndex?'admin':'employee',last:['—','—'],st:'active'});closeM();renderAll();toast('accMade');
+};
+let delAcc=null;const del0=$('#delOk').onclick;
+document.addEventListener('click',e=>{if(e.target.closest('[data-adel]'))delAcc=e.target.closest('[data-adel]').dataset.adel;else if(e.target.closest('[data-del]'))delAcc=null},true);
+$('#delOk').onclick=()=>{if(delAcc){ACC.splice(ACC.findIndex(a=>a.u===delAcc),1);delAcc=null;closeM();renderAll();toast('saveOk')}else{del0();renderAll()}};
+
+/* ---- profile + photo ---- */
+Object.entries(D.prof).forEach(([k,v])=>{const n=$('#'+k);if(n)n.value=v;});
+const paint=()=>{if(D.photo)[$('#profAv'),$('.me .av')].forEach(a=>{if(!a)return;a.innerHTML='';const i=new Image();i.src=D.photo;a.appendChild(i)})};
+$('#editSave').addEventListener('click',()=>{$$('.pf').forEach(i=>D.prof[i.id]=i.value);save()});
+$('#editCancel').addEventListener('click',()=>{Object.entries(D.prof).forEach(([k,v])=>{const n=$('#'+k);if(n)n.value=v;})});
+$('#savePhoto').addEventListener('click',()=>{D.photo=$('#profAv img')?.src||'';save()});
+$('#gSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){empQ=$('#empSearch').value=e.target.value;renderTeam();go('team')}});
+
+renderAll();paint();
+})();
+</script>
+
+
+
+<style>.preview-note,.pg{display:none}</style>
+<script id="real-stats">
+(()=>{
+  const set=(sel,values,total)=>document.querySelectorAll(sel+' .stat').forEach((c,i)=>{
+    c.querySelector('.num b').textContent=values[i];
+    const sp=c.querySelector('.num span.tnum'); if(sp) sp.textContent='/ '+total;
+    const m=c.querySelector('.meter i'); if(m) m.style.width=(total?values[i]/total*100:0)+'%';
+  });
+  const fill=()=>{
+    const n=k=>E.filter(e=>e.s===k).length;
+    set('#v-dashboard .stats',[n('ok'),n('late'),n('leave'),n('absent')],E.length);
+    set('#v-accounts .mini-stats',[ACC.length,ACC.filter(a=>a.role==='admin').length,ACC.filter(a=>a.last[0]!=='—').length,ACC.filter(a=>a.st==='locked').length],ACC.length);
+  };
+  const all=renderAll; renderAll=()=>{all();fill()};
+  renderAll();
+})();
+</script>
+<script src="/js/live.js"></script>
+<script src="/js/teams.js"></script>
+</body></html>
