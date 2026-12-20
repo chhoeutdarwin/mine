@@ -168,11 +168,15 @@
     if (photoTarget === 'add') {
       formPhoto = data;
       [$('#addAv'), $('#pvAv')].forEach(n => show(n, 0));
-    } else if (me.employeeId) run(async () => {
+    } else run(async () => {
+      if (!me.employeeId) me = await ensureProfile(); // admin ដែលមិនទាន់មានកំណត់ត្រាបុគ្គលិក
       await sendPhoto(me.employeeId, data);
       [$('#profAv'), $('.me .av')].forEach(n => { n.innerHTML = 'A'; });
     });
   });
+
+  // បង្កើត + ភ្ជាប់កំណត់ត្រាបុគ្គលិកឲ្យ account នេះ (បើមិនទាន់មាន) ហើយទាញ /api/me ថ្មី
+  const ensureProfile = async () => { await api('/api/v2/me/profile', 'POST', {}); return api('/api/me'); };
 
   // ----- Profile: ព័ត៌មានពិតរបស់ខ្លួន -----
   function drawProfile() {
@@ -260,22 +264,32 @@
       if ($('#s-new').value !== $('#s-con').value) return toast('pwMis');
       run(() => api('/api/me/password', 'POST', { current: $('#s-cur').value, password: $('#s-new').value }));
     } else if (hit.id === 'editSave') {
-      const x = RAW.get(code(me.employeeId));
-      if (x) run(async () => { await api('/api/v2/employees/' + x.id, 'PUT', { ...x, name: $('#p-en').value, name_kh: $('#p-kh').value,
-        email: $('#p-mail').value, phone: $('#p-phone').value, dob: $('#p-dob').value, address: $('#p-addr').value,
-        national_id: $('#p-nid').value }); setEdit(false); });
+      if (!$('#p-en').value.trim()) { toast('', L('Name in Latin is required', 'សូមបំពេញឈ្មោះជាអក្សរឡាតាំង')); return; }
+      run(async () => {
+        await api('/api/v2/me/profile', 'POST', { name: $('#p-en').value, name_kh: $('#p-kh').value,
+          email: $('#p-mail').value, phone: $('#p-phone').value, dob: $('#p-dob').value, address: $('#p-addr').value,
+          national_id: $('#p-nid').value });
+        me = await api('/api/me'); // employeeId ថ្មី (បើទើបភ្ជាប់)
+        setEdit(false);
+      });
     } else if (hit.classList.contains('bell')) toast('', L(`${pending} pending leave request(s)`, `សំណើច្បាប់រង់ចាំ ${pending}`));
     else toast('', L('Not available yet', 'មិនទាន់មាន'));
   }, true);
 
   function fillProfile() {
-    const x = RAW.get(code(me.employeeId));
-    if (!x || !$('#editBar').hidden) return;
+    if (!$('#editBar').hidden) return;
+    const x = RAW.get(code(me.employeeId)) || {}; // admin ដែលមិនទាន់មានកំណត់ត្រា => ប្រអប់ទទេ
     [['kh', x.name_kh], ['en', x.name], ['mail', x.email], ['phone', x.phone], ['dob', x.dob], ['addr', x.address], ['nid', x.national_id]]
       .forEach(([k, v]) => { $('#p-' + k).value = v || ''; });
   }
 
   $('#p-nid').classList.add('pf'); // ឲ្យវាលលេខអត្តសញ្ញាណប័ណ្ណកែបានពេល Edit profile
+  // ចុចលើប្រអប់ណាមួយ (ពេលកំពុងតែ "មើល") => ចូលរបៀបកែភ្លាម ដើម្បីវាយបាន
+  $('#p-info .fields').addEventListener('mousedown', ev => {
+    const f = ev.target.closest('.pf');
+    if (f && f.readOnly) { setEdit(true); f.focus(); ev.preventDefault(); }
+  });
+  $('#editCancel').addEventListener('click', fillProfile); // Cancel => ដាក់តម្លៃដើមពី database វិញ
   const out = $('.me .out'), btn = out.cloneNode(true);
   btn.onclick = () => api('/api/logout', 'POST').then(() => location.replace('/login.html')).catch(fail);
   out.replaceWith(btn);
