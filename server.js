@@ -73,9 +73,10 @@ const adminOnly = (req, res, next) =>
   isAdmin(req) ? next() : res.status(403).json({ error: 'Admins only' });
 
 const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Other'];
-// LATE_AFTER ក្នុង .env (ឧ. 09:05 ឬ 09:05:00). Late = Check-in ក្រោយម៉ោងនេះ. បើអត់ដាក់ ឬខុសទម្រង់ ប្រើ 09:00:00
-const _la = String(process.env.LATE_AFTER || '09:00').trim();
-const LATE_AFTER = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(_la) ? (_la.length === 5 ? _la + ':00' : _la) : '09:00:00';
+// LATE_AFTER ក្នុង .env (ឧ. 08:15 ឬ 08:15:00). Late = Check-in "ក្រោយ" ម៉ោងនេះ (ប្រៀបធៀបដល់វិនាទី)។
+//   08:15:00 => ទាន់ពេល, 08:15:01 => យឺត. បើអត់ដាក់ ឬខុសទម្រង់ ប្រើ 08:15:00
+const _la = String(process.env.LATE_AFTER || '08:15').trim();
+const LATE_AFTER = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(_la) ? (_la.length === 5 ? _la + ':00' : _la) : '08:15:00';
 console.log('Late after ' + LATE_AFTER);
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 const goodPassword = p => typeof p === 'string' && p.length >= 8 && p.length <= 72;

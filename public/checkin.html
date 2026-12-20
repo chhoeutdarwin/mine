@@ -38,7 +38,8 @@
         noGeo:'This device cannot provide location. Enable location services and try again.', insecure:'Location access requires HTTPS or localhost.',
         locating:'Getting your location…', successIn:'Check-in recorded.', successOut:'Check-out recorded.',
         generic:'Could not complete attendance. Try again or ask an administrator for help.', network:'Could not connect to the server.',
-        outside:'Your location could not be verified. Move closer to the office and try again.'
+        outside:'Your location could not be verified. Move closer to the office and try again.',
+        notLinked:'Your account has no employee record yet. Open Profile, fill in your name and press Save, then scan again.'
       },
       km: {
         title:'ចុះវត្តមានការិយាល័យ', subtitle:'បញ្ជាក់វត្តមានរបស់អ្នកនៅការិយាល័យ។', in:'ចុះចូល', out:'ចុះចេញ',
@@ -47,7 +48,8 @@
         noGeo:'ឧបករណ៍នេះមិនអាចផ្តល់ទីតាំងបានទេ។ សូមបើកសេវាទីតាំង ហើយព្យាយាមម្ដងទៀត។', insecure:'ការប្រើទីតាំងត្រូវការ HTTPS ឬ localhost។',
         locating:'កំពុងទទួលទីតាំង…', successIn:'បានកត់ត្រាចុះចូល។', successOut:'បានកត់ត្រាចុះចេញ។',
         generic:'មិនអាចកត់ត្រាវត្តមានបានទេ។ សូមព្យាយាមម្ដងទៀត ឬទាក់ទងអ្នកគ្រប់គ្រង។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ.',
-        outside:'មិនអាចផ្ទៀងផ្ទាត់ទីតាំងបានទេ។ សូមចូលទៅជិតការិយាល័យ ហើយព្យាយាមម្ដងទៀត។'
+        outside:'មិនអាចផ្ទៀងផ្ទាត់ទីតាំងបានទេ។ សូមចូលទៅជិតការិយាល័យ ហើយព្យាយាមម្ដងទៀត។',
+        notLinked:'គណនីរបស់អ្នកមិនទាន់មានកំណត់ត្រាបុគ្គលិកទេ។ សូមបើកទំព័រ Profile បំពេញឈ្មោះ ហើយចុច Save រួចស្កេនម្ដងទៀត។'
       }
     };
     const params = new URLSearchParams(location.search);
@@ -91,8 +93,9 @@
         }
         const user = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(user.error || copy[lang].generic);
-        if (user.role !== 'employee' || !user.employeeId) {
-          show(copy[lang].generic, 'error');
+        // អនុញ្ញាតទាំង employee និង admin ដែលមានកំណត់ត្រាបុគ្គលិកភ្ជាប់ (Admin ត្រូវរក្សាទុក Profile សិន)
+        if (!user.employeeId) {
+          show(user.role === 'admin' ? copy[lang].notLinked : copy[lang].generic, 'error');
           buttons.forEach(button => button.disabled = true);
           return;
         }

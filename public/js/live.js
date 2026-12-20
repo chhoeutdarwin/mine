@@ -29,10 +29,21 @@
     const [dash, list, lv, us, of, pics, mine] = await Promise.all(['/api/dashboard', '/api/v2/employees', '/api/leaves', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary'].map(u => api(u)));
     const json = JSON.stringify([dash.rows, list, lv, us, of, pics, mine]);
     if (!force && (json === last || location.hash === '#add' || document.activeElement?.matches('input, select, textarea'))) return;
-    const hm = String(dash.lateAfter).slice(0, 5); // បង្ហាញម៉ោង "យឺត" តាម .env ជំនួសអក្សរ 09:05 ក្នុង design
+    const full = String(dash.lateAfter), hm = full.slice(0, 5); // ម៉ោង "យឺត" តាម .env (LATE_AFTER)
     T.en.sLateU = 'after ' + hm; T.km.sLateU = 'ក្រោយម៉ោង ' + hm;
-    T.en.schedHelp = `Check-ins after ${hm} are marked late.`; T.km.schedHelp = `ការចុះវត្តមានក្រោយម៉ោង ${hm} ត្រូវបានកត់ថាយឺត។`;
-    ['sLateU', 'schedHelp'].forEach(k => { const n = $(`[data-i18n="${k}"]`); if (n) n.textContent = t(k); });
+    T.en.schedHelp = `On time up to ${full}. One second later counts as late.`;
+    T.km.schedHelp = `ទាន់ពេលដល់ម៉ោង ${full}។ យឺតមួយវិនាទីក៏ត្រូវកត់ថាយឺតដែរ។`;
+    // អត្ថបទក្រោមកាត Dashboard: ប្រើតួលេខពិត ជំនួសអត្ថបទគំរូ
+    const pct = n => dash.total ? Math.round(n / dash.total * 100) : 0;
+    T.en.sPresentF = `${pct(dash.counts.Present)}% of the team checked in on time`;
+    T.km.sPresentF = `${pct(dash.counts.Present)}% នៃបុគ្គលិកបានមកទាន់ពេល`;
+    T.en.sLateF = `${pct(dash.counts.Late)}% of the team checked in late`;
+    T.km.sLateF = `${pct(dash.counts.Late)}% នៃបុគ្គលិកបានមកយឺត`;
+    T.en.sLeaveF = `${dash.pendingLeaves} request(s) waiting for approval`;
+    T.km.sLeaveF = `មានសំណើរង់ចាំអនុម័ត ${dash.pendingLeaves}`;
+    T.en.sAbsentF = 'Have not checked in yet today';
+    T.km.sAbsentF = 'មិនទាន់ចុះវត្តមានថ្ងៃនេះ';
+    ['sLateU', 'schedHelp', 'sPresentF', 'sLateF', 'sLeaveF', 'sAbsentF'].forEach(k => { const n = $(`[data-i18n="${k}"]`); if (n) n.textContent = t(k); });
     last = json; pending = dash.pendingLeaves; leaves = lv; users = us; office = of; summary = mine; photoCss(pics);
     const today = new Map(dash.rows.map(r => [r.id, r]));
     RAW.clear();

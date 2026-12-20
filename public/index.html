@@ -486,7 +486,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 
   <div class="stats">
     <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-check"/></svg></span><span data-i18n="sPresent">On time</span></div><div class="num"><b class="tnum">38</b><span class="tnum">/ 48</span></div><div class="meter"><i style="width:79%"></i></div><div class="foot" data-i18n="sPresentF">79% of the team checked in on time</div></div>
-    <div class="card stat"><div class="top"><span class="ic w"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="sLate">Late</span></div><div class="num"><b class="tnum">5</b><span data-i18n="sLateU">after 08:15n></div><div class="meter w"><i style="width:10%"></i></div><div class="foot" data-i18n="sLateF">2 fewer than yesterday</div></div>
+    <div class="card stat"><div class="top"><span class="ic w"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="sLate">Late</span></div><div class="num"><b class="tnum">5</b><span data-i18n="sLateU">after 08:15</span></div><div class="meter w"><i style="width:10%"></i></div><div class="foot" data-i18n="sLateF">2 fewer than yesterday</div></div>
     <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-cal"/></svg></span><span data-i18n="sLeave">On leave</span></div><div class="num"><b class="tnum">3</b><span data-i18n="sLeaveU">approved</span></div><div class="meter i"><i style="width:6%"></i></div><div class="foot" data-i18n="sLeaveF">4 requests waiting for approval</div></div>
     <div class="card stat"><div class="top"><span class="ic d"><svg class="ico"><use href="#i-alert"/></svg></span><span data-i18n="sAbsent">Not checked in</span></div><div class="num"><b class="tnum">2</b><span data-i18n="sAbsentU">employees</span></div><div class="meter d"><i style="width:4%"></i></div><div class="foot" data-i18n="sAbsentF">Reminder sent at 09:30</div></div>
   </div>
@@ -498,7 +498,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
         <div class="card-b"><div class="bars" id="bars"></div><div class="bar-x" id="barx"></div></div>
       </div>
       <div class="card">
-        <div class="card-h"><h2 data-i18n="todayIn">Today's check-ins</h2><span class="hint grow" id="liveCount"></span><button class="btn text sm" data-go="team"><span data-i18n="viewAll">View all</span><svg class="ico sm"><use href="#i-r"/></svg></button></div>
+        <div class="card-h"><h2 data-i18n="todayIn">Today's check-ins</h2><span class="hint grow" id="liveCount"></span><button class="btn text sm" data-go="attendance"><span data-i18n="viewAll">View all</span><svg class="ico sm"><use href="#i-r"/></svg></button></div>
         <div class="tbl-wrap" style="margin-top:14px"><table><thead><tr><th data-i18n="thEmp">Employee</th><th data-i18n="thDept">Department</th><th data-i18n="thIn">Check-in</th><th data-i18n="thOut">Check-out</th><th data-i18n="thStatus">Status</th></tr></thead><tbody id="todayRows"></tbody></table></div>
       </div>
     </div>
@@ -570,7 +570,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
           <div class="fld"><label for="f-dept"><span data-i18n="lDept">Department</span><em>*</em></label><select class="sel inp" id="f-dept"></select></div>
           <div class="fld"><label for="f-mgr" data-i18n="lMgr">Reports to</label><select class="sel inp" id="f-mgr"><option>—</option></select></div>
           <div class="fld"><label for="f-type" data-i18n="lType">Employment type</label><select class="sel inp" id="f-type"><option data-i18n="tFull">Full-time</option><option data-i18n="tPart">Part-time</option><option data-i18n="tContract">Contract</option><option data-i18n="tIntern">Internship</option></select></div>
-          <div class="fld full"><label data-i18n="lSched">Working schedule</label><div class="opts"><label class="opt"><input type="radio" name="s" checked><span>08:00 – 17:00</span></label><label class="opt"><input type="radio" name="s"><span>09:00 – 18:00</span></label><label class="opt"><input type="radio" name="s"><span data-i18n="sShift">Shift work</span></label></div><span class="help" data-i18n="schedHelp">Check-ins after 09:05 are marked late for the 08:00 schedule.</span></div>
+          <div class="fld full"><label data-i18n="lSched">Working schedule</label><div class="opts"><label class="opt"><input type="radio" name="s" checked><span>08:00 – 17:00</span></label><label class="opt"><input type="radio" name="s"><span>09:00 – 18:00</span></label><label class="opt"><input type="radio" name="s"><span data-i18n="sShift">Shift work</span></label></div><span class="help" data-i18n="schedHelp">On time up to 08:15:00. One second later counts as late.</span></div>
         </div>
       </div>
       <div class="card sec">
@@ -757,14 +757,14 @@ phSearchAll:'Quick search…',
 t_dashboard:'Dashboard',t_team:'Employees',t_add:'Add employee',t_accounts:'Accounts',t_profile:'My profile',
 s_dashboard:'Overview of today',s_team:'Directory and registration',s_add:'New registration',s_accounts:'Sign-in access and roles',s_profile:'Your details and security',
 greetM:'Good morning',greetA:'Good afternoon',greetE:'Good evening',exportRep:'Export report',manualIn:'Manual check-in',
-sPresent:'On time',sPresentF:'',sLate:'Late',sLateU:'after 09:05',sLateF:'',sLeave:'On leave',sLeaveU:'approved',sLeaveF:'',sAbsent:'Not checked in',sAbsentU:'employees',sAbsentF:'',
+sPresent:'On time',sPresentF:'',sLate:'Late',sLateU:'after 08:15',sLateF:'',sLeave:'On leave',sLeaveU:'approved',sLeaveF:'',sAbsent:'Not checked in',sAbsentU:'employees',sAbsentF:'',
 last7:'Last 7 working days',lgOn:'On time',lgLate:'Late',todayIn:"Today's check-ins",viewAll:'View all',thEmp:'Employee',thDept:'Department',thIn:'Check-in',thOut:'Check-out',thStatus:'Status',
-today:'Today',kEvent:'Event',kLeave:'Leave',kHol:'Public holiday',pending:'Pending leave requests',noEv:'Nothing scheduled this day',live:'{n} checked in so far',
+today:'Today',kEvent:'Event',kLeave:'Leave',kHol:'Public holiday',pending:'Pending leave requests',noEv:'Nothing scheduled this day',live:'{n} checked in so far',noCheckin:'No one has checked in yet today',
 teamH:'Employees',teamP:'',exportCsv:'Export CSV',addEmp:'Add employee',phSearchEmp:'Search by name, ID or position',fAll:'All',fActive:'Active',fLeave:'On leave',allDepts:'All departments',
 thId:'ID',thPos:'Position',thPhone:'Phone',thJoined:'Joined',showing:'Showing {n} employees',
 backTeam:'Back to employees',addH:'Add employee',addP:'Register a new employee. Fields marked * are required.',secPhoto:'Profile photo',secPhotoS:'JPG or PNG, up to 2 MB',upload:'Upload photo',photoHelp:'A square photo of the face works best.',
 secPers:'Personal information',secPersS:'Name as it appears on the national ID',lKh:'Name in Khmer',lEn:'Name in Latin',phKh:'e.g. ចាន់ សុខា',phEn:'e.g. Chan Sokha',lGender:'Gender',gM:'Male',gF:'Female',lDob:'Date of birth',lNid:'National ID number',lPhone:'Phone number',lMail:'Email',lAddr:'Home address',phAddr:'House, street, sangkat, khan, province',
-secWork:'Employment',secWorkS:'Role, department and working schedule',lId:'Employee ID',idHelp:'Generated automatically',lJoin:'Join date',lPos:'Position',phPos:'e.g. Accountant',lDept:'Department',lMgr:'Reports to',lType:'Employment type',tFull:'Full-time',tPart:'Part-time',tContract:'Contract',tIntern:'Internship',lSched:'Working schedule',sShift:'Shift work',schedHelp:'Check-ins after 09:05 are marked late for the 08:00 schedule.',
+secWork:'Employment',secWorkS:'Role, department and working schedule',lId:'Employee ID',idHelp:'Generated automatically',lJoin:'Join date',lPos:'Position',phPos:'e.g. Accountant',lDept:'Department',lMgr:'Reports to',lType:'Employment type',tFull:'Full-time',tPart:'Part-time',tContract:'Contract',tIntern:'Internship',lSched:'Working schedule',sShift:'Shift work',schedHelp:'On time up to 08:15:00. One second later counts as late.',
 secEmer:'Emergency contact',secEmerS:'Who to call if something happens at work',lEcName:'Contact name',lEcRel:'Relationship',rParent:'Parent',rSpouse:'Spouse',rSibling:'Sibling',rOther:'Other',lEcPhone:'Contact phone',
 secAcc:'Login account',secAccS:'Optional. Can be created later in Accounts.',mkAcc:'Create a login for this employee',mkAccS:'They can check in with the office QR and request leave.',lUser:'Username',lRole:'Role',roleEmp:'Employee',roleAdm:'Administrator',lTmpPw:'Temporary password',tmpHelp:'The employee must change it at first sign-in.',
 draftNote:'Nothing is saved until you press Save employee.',cancel:'Cancel',saveEmp:'Save employee',idPrev:'Employee card preview',active:'Active',ready:'Ready to save',newEmp:'New employee',newEmpKh:'បុគ្គលិកថ្មី',
@@ -793,14 +793,14 @@ phSearchAll:'ស្វែងរករហ័ស…',
 t_dashboard:'ផ្ទាំងគ្រប់គ្រង',t_team:'បុគ្គលិក',t_add:'បន្ថែមបុគ្គលិក',t_accounts:'គណនី',t_profile:'ប្រវត្តិរូបរបស់ខ្ញុំ',
 s_dashboard:'សង្ខេបថ្ងៃនេះ',s_team:'បញ្ជីឈ្មោះ និងការចុះឈ្មោះ',s_add:'ការចុះឈ្មោះថ្មី',s_accounts:'សិទ្ធិចូលប្រើ និងតួនាទី',s_profile:'ព័ត៌មាន និងសុវត្ថិភាពរបស់អ្នក',
 greetM:'អរុណសួស្តី',greetA:'ទិវាសួស្តី',greetE:'សាយណ្ហសួស្តី',exportRep:'ទាញយករបាយការណ៍',manualIn:'ចុះវត្តមានដោយដៃ',
-sPresent:'ទាន់ពេល',sPresentF:'',sLate:'យឺត',sLateU:'ក្រោយម៉ោង ០៩:០៥',sLateF:'',sLeave:'ឈប់សម្រាក',sLeaveU:'បានអនុម័ត',sLeaveF:'',sAbsent:'មិនទាន់ចុះវត្តមាន',sAbsentU:'នាក់',sAbsentF:'',
+sPresent:'ទាន់ពេល',sPresentF:'',sLate:'យឺត',sLateU:'ក្រោយម៉ោង ០៨:១៥',sLateF:'',sLeave:'ឈប់សម្រាក',sLeaveU:'បានអនុម័ត',sLeaveF:'',sAbsent:'មិនទាន់ចុះវត្តមាន',sAbsentU:'នាក់',sAbsentF:'',
 last7:'៧ ថ្ងៃធ្វើការចុងក្រោយ',lgOn:'ទាន់ពេល',lgLate:'យឺត',todayIn:'ការចុះវត្តមានថ្ងៃនេះ',viewAll:'មើលទាំងអស់',thEmp:'បុគ្គលិក',thDept:'នាយកដ្ឋាន',thIn:'ម៉ោងចូល',thOut:'ម៉ោងចេញ',thStatus:'ស្ថានភាព',
-today:'ថ្ងៃនេះ',kEvent:'ព្រឹត្តិការណ៍',kLeave:'ច្បាប់',kHol:'ថ្ងៃឈប់សម្រាកសាធារណៈ',pending:'សំណើច្បាប់កំពុងរង់ចាំ',noEv:'គ្មានកម្មវិធីនៅថ្ងៃនេះទេ',live:'បានចុះវត្តមាន {n} នាក់ហើយ',
+today:'ថ្ងៃនេះ',kEvent:'ព្រឹត្តិការណ៍',kLeave:'ច្បាប់',kHol:'ថ្ងៃឈប់សម្រាកសាធារណៈ',pending:'សំណើច្បាប់កំពុងរង់ចាំ',noEv:'គ្មានកម្មវិធីនៅថ្ងៃនេះទេ',live:'បានចុះវត្តមាន {n} នាក់ហើយ',noCheckin:'ថ្ងៃនេះមិនទាន់មាននរណាចុះវត្តមានទេ',
 teamH:'បុគ្គលិក',teamP:'',exportCsv:'ទាញយក CSV',addEmp:'បន្ថែមបុគ្គលិក',phSearchEmp:'ស្វែងរកតាមឈ្មោះ លេខសម្គាល់ ឬតួនាទី',fAll:'ទាំងអស់',fActive:'កំពុងធ្វើការ',fLeave:'ឈប់សម្រាក',allDepts:'គ្រប់នាយកដ្ឋាន',
 thId:'លេខសម្គាល់',thPos:'តួនាទី',thPhone:'ទូរស័ព្ទ',thJoined:'ចូលធ្វើការ',showing:'កំពុងបង្ហាញ {n} នាក់',
 backTeam:'ត្រឡប់ទៅបញ្ជីបុគ្គលិក',addH:'បន្ថែមបុគ្គលិក',addP:'ចុះឈ្មោះបុគ្គលិកថ្មី។ ប្រអប់ដែលមាន * ត្រូវតែបំពេញ។',secPhoto:'រូបថតប្រវត្តិរូប',secPhotoS:'JPG ឬ PNG មិនលើស ២ MB',upload:'ផ្ទុកឡើងរូបថត',photoHelp:'រូបថតរាងការ៉េ ដែលឃើញមុខច្បាស់ ល្អបំផុត។',
 secPers:'ព័ត៌មានផ្ទាល់ខ្លួន',secPersS:'ឈ្មោះដូចក្នុងអត្តសញ្ញាណប័ណ្ណ',lKh:'ឈ្មោះជាអក្សរខ្មែរ',lEn:'ឈ្មោះជាអក្សរឡាតាំង',phKh:'ឧ. ចាន់ សុខា',phEn:'ឧ. Chan Sokha',lGender:'ភេទ',gM:'ប្រុស',gF:'ស្រី',lDob:'ថ្ងៃខែឆ្នាំកំណើត',lNid:'លេខអត្តសញ្ញាណប័ណ្ណ',lPhone:'លេខទូរស័ព្ទ',lMail:'អ៊ីមែល',lAddr:'អាសយដ្ឋានផ្ទះ',phAddr:'ផ្ទះ ផ្លូវ សង្កាត់ ខណ្ឌ ខេត្ត/រាជធានី',
-secWork:'ការងារ',secWorkS:'តួនាទី នាយកដ្ឋាន និងម៉ោងធ្វើការ',lId:'លេខសម្គាល់បុគ្គលិក',idHelp:'បង្កើតដោយស្វ័យប្រវត្តិ',lJoin:'ថ្ងៃចូលធ្វើការ',lPos:'តួនាទី',phPos:'ឧ. គណនេយ្យករ',lDept:'នាយកដ្ឋាន',lMgr:'រាយការណ៍ទៅ',lType:'ប្រភេទកិច្ចសន្យា',tFull:'ពេញម៉ោង',tPart:'ក្រៅម៉ោង',tContract:'កិច្ចសន្យា',tIntern:'កម្មសិក្សា',lSched:'ម៉ោងធ្វើការ',sShift:'ធ្វើការជាវេន',schedHelp:'ការចុះវត្តមានក្រោយម៉ោង ០៩:០៥ ត្រូវបានកត់ថាយឺត សម្រាប់ម៉ោងធ្វើការ ០៨:០០។',
+secWork:'ការងារ',secWorkS:'តួនាទី នាយកដ្ឋាន និងម៉ោងធ្វើការ',lId:'លេខសម្គាល់បុគ្គលិក',idHelp:'បង្កើតដោយស្វ័យប្រវត្តិ',lJoin:'ថ្ងៃចូលធ្វើការ',lPos:'តួនាទី',phPos:'ឧ. គណនេយ្យករ',lDept:'នាយកដ្ឋាន',lMgr:'រាយការណ៍ទៅ',lType:'ប្រភេទកិច្ចសន្យា',tFull:'ពេញម៉ោង',tPart:'ក្រៅម៉ោង',tContract:'កិច្ចសន្យា',tIntern:'កម្មសិក្សា',lSched:'ម៉ោងធ្វើការ',sShift:'ធ្វើការជាវេន',schedHelp:'ទាន់ពេលដល់ម៉ោង ០៨:១៥:០០។ យឺតមួយវិនាទីក៏ត្រូវកត់ថាយឺតដែរ។',
 secEmer:'អ្នកទាក់ទងពេលអាសន្ន',secEmerS:'អ្នកដែលត្រូវទូរស័ព្ទទៅ ពេលមានអ្វីកើតឡើងក្នុងពេលធ្វើការ',lEcName:'ឈ្មោះអ្នកទាក់ទង',lEcRel:'ទំនាក់ទំនង',rParent:'ឪពុកម្តាយ',rSpouse:'ប្តី/ប្រពន្ធ',rSibling:'បងប្អូន',rOther:'ផ្សេងៗ',lEcPhone:'ទូរស័ព្ទអ្នកទាក់ទង',
 secAcc:'គណនីចូលប្រើ',secAccS:'ជម្រើស។ អាចបង្កើតនៅពេលក្រោយក្នុងផ្នែកគណនី។',mkAcc:'បង្កើតគណនីចូលប្រើសម្រាប់បុគ្គលិកនេះ',mkAccS:'ពួកគេអាចចុះវត្តមានដោយ QR ការិយាល័យ និងស្នើសុំច្បាប់។',lUser:'ឈ្មោះអ្នកប្រើ',lRole:'តួនាទីក្នុងប្រព័ន្ធ',roleEmp:'បុគ្គលិក',roleAdm:'អ្នកគ្រប់គ្រង',lTmpPw:'ពាក្យសម្ងាត់បណ្តោះអាសន្ន',tmpHelp:'បុគ្គលិកត្រូវប្តូរវា នៅពេលចូលលើកដំបូង។',
 draftNote:'គ្មានអ្វីត្រូវបានរក្សាទុកទេ រហូតដល់អ្នកចុច រក្សាទុកបុគ្គលិក។',cancel:'បោះបង់',saveEmp:'រក្សាទុកបុគ្គលិក',idPrev:'ការមើលឡើងដំបូងនៃកាតបុគ្គលិក',active:'កំពុងធ្វើការ',ready:'ត្រៀមរក្សាទុក',newEmp:'បុគ្គលិកថ្មី',newEmpKh:'New employee',
@@ -900,8 +900,9 @@ function renderDash(){
   const vals=days.map(x=>sameDay(x,NOW)?[E.filter(e=>e.s==='ok').length,E.filter(e=>e.s==='late').length]:[0,0]);
   $('#bars').innerHTML=days.map((dt,i)=>{const [a,b]=vals[i];const tot=a+b;return `<div class="bar${i===6&&sameDay(dt,NOW)?' today':''}" title="${a} / ${b}"><i class="b" style="height:${b/Math.max(1,E.length)*100}%"></i><i class="a has-b" style="height:${a/Math.max(1,E.length)*100}%"></i></div>`}).join('');
   $('#barx').innerHTML=days.map((dt,i)=>`<span class="${sameDay(dt,NOW)?'today':''}">${t('dow')[(dt.getDay()+6)%7]}</span>`).join('');
-  const rows=E.filter(e=>e.s!=='leave').slice(0,6);
-  $('#todayRows').innerHTML=rows.map(e=>`<tr><td>${person(e)}</td><td>${t('d'+e.d)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${e.s==='absent'?`<span class="chip absent">${t('sAbsent')}</span>`:chip(e.s)}</td></tr>`).join('');
+  // ចុះវត្តមានថ្ងៃនេះ: បង្ហាញតែអ្នកដែលបានចុះរួច (ទាំង admin ដែលមានកំណត់ត្រាបុគ្គលិក) ម្នាក់ចុះចុងក្រោយនៅលើគេ
+  const rows=E.filter(e=>e.i!=='—').sort((a,b)=>b.i.localeCompare(a.i)).slice(0,8);
+  $('#todayRows').innerHTML=rows.map(e=>`<tr><td>${person(e)}</td><td>${t('d'+e.d)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${e.s==='absent'?`<span class="chip absent">${t('sAbsent')}</span>`:chip(e.s)}</td></tr>`).join('')||`<tr><td colspan="5" class="hint" style="text-align:center;padding:22px 12px">${t('noCheckin')}</td></tr>`;
   $('#liveCount').textContent=t('live',{n:E.filter(e=>e.i!=='—').length});
   renderLeaveList();
 }
