@@ -25,7 +25,7 @@ const bcrypt = require('bcryptjs');
     if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) throw new Error('Username: 3-30 characters (letters, numbers, . _ -)');
     if (!password || password.length < 8 || password.length > 72) throw new Error('Password must be 8-72 characters');
 
-    const hash = await bcrypt.hash(password, 10);
+    const hash = await bcrypt.hash(password, 12);
     const [r] = await db.query('UPDATE users SET password_hash = ? WHERE username = ?', [hash, username]);
     if (r.affectedRows) {
       console.log(`Password updated for "${username}".`);

@@ -80,7 +80,7 @@ const LATE_AFTER = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(_la) ? (_la.lengt
 console.log('Late after ' + LATE_AFTER);
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 const goodPassword = p => typeof p === 'string' && p.length >= 8 && p.length <= 72;
-const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10); // ឱ្យពេល Login ខុសមានល្បឿនដូចគ្នា
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12); // ឱ្យពេល Login ខុសមានល្បឿនដូចគ្នា
 
 // ===== Login (កំណត់ ១០ ដងក្នុង ១៥ នាទី ក្នុងមួយ IP ការពារការទាយ Password) =====
 const loginLimiter = rateLimit({
@@ -137,7 +137,7 @@ app.post('/api/me/password', wrap(async (req, res) => {
   const [rows] = await db.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
   if (!(await bcrypt.compare(String(current || ''), rows[0].password_hash)))
     return res.status(400).json({ error: 'Current password is wrong' });
-  await db.query('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(password, 10), req.user.id]);
+  await db.query('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(password, 12), req.user.id]);
   res.json({ ok: true });
 }));
 
@@ -161,14 +161,14 @@ app.post('/api/users', adminOnly, wrap(async (req, res) => {
     if (!e.length) return res.status(400).json({ error: 'Employee not found' });
   }
   await db.query('INSERT INTO users (username, password_hash, role, employee_id) VALUES (?,?,?,?)',
-    [username, await bcrypt.hash(password, 10), role, empId]);
+    [username, await bcrypt.hash(password, 12), role, empId]);
   res.status(201).json({ ok: true });
 }));
 
 app.post('/api/users/:id/reset-password', adminOnly, wrap(async (req, res) => {
   if (!goodPassword(req.body.password)) return res.status(400).json({ error: 'Password must be 8-72 characters' });
   await db.query('UPDATE users SET password_hash = ? WHERE id = ?',
-    [await bcrypt.hash(req.body.password, 10), req.params.id]);
+    [await bcrypt.hash(req.body.password, 12), req.params.id]);
   res.json({ ok: true });
 }));
 

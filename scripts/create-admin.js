@@ -17,7 +17,7 @@ const bcrypt = require('bcryptjs');
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
   });
-  const hash = await bcrypt.hash(password, 10);
+  const hash = await bcrypt.hash(password, 12);
   await db.query("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')", [username, hash]);
   console.log('Admin created: ' + username);
   await db.end();

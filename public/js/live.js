@@ -154,8 +154,13 @@
     $('#accCount').textContent = users.length;
     $('#a-emp').innerHTML = E.map(e => [Number(e.id.slice(3)), e]).filter(([id]) => !users.some(u => u.employee_id === id))
       .map(([id, e]) => `<option value="${id}">${e.en}</option>`).join('');
-    const nums = [users.length, users.filter(u => u.role === 'admin').length, users.filter(u => u.last_login_at).length, users.filter(u => u.status === 'locked').length];
+    const nums = [users.length, users.filter(u => u.role === 'admin').length, users.filter(u => u.last_login_at && Date.now() - new Date(u.last_login_at) < 7 * 864e5).length, users.filter(u => u.status === 'locked').length];
     $$('#v-accounts .mini-stats .num b').forEach((n, i) => { n.textContent = nums[i]; });
+    $$('#v-accounts .mini-stats .stat').forEach((c, i) => { // ភាគបែង និង meter ត្រូវតាមចំនួនគណនីពិត
+      const sp = c.querySelector('.num span.tnum'), m = c.querySelector('.meter i');
+      if (sp) sp.textContent = '/ ' + users.length;
+      if (m) m.style.width = (users.length ? nums[i] / users.length * 100 : 0) + '%';
+    });
   };
 
   // ----- រូបថត -----
@@ -243,6 +248,10 @@
       box[i].querySelector('.meter').style.display = 'none';
     });
   }
+
+  // password បណ្តោះអាសន្នចៃដន្យរាល់ពេលបើកទម្រង់ (មិនប្រើ password ថេរក្នុង code)
+  const randomPw = () => { const c = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, n => c[n % c.length]).join(''); };
+  $$('[data-open="m-account"]').forEach(b => b.addEventListener('click', () => { $('#a-pw').value = randomPw(); }));
 
   const base = renderAll;
   renderAll = () => { base(); drawLeave(); drawQR(); renderAcc(); drawProfile(); };
