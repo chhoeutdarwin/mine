@@ -5,7 +5,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="icon" type="image/png" href="./assets/logo.png">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: fixed navy sidebar + scrolling workspace; cards on a soft cool-grey ground; teal is the only accent */
@@ -587,7 +587,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
         <div class="fields" id="accFields">
           <div class="fld"><label for="f-user" data-i18n="lUser">Username</label><input class="inp" id="f-user" placeholder="sokha.chan"></div>
           <div class="fld"><label for="f-role" data-i18n="lRole">Role</label><select class="sel inp" id="f-role"><option data-i18n="roleEmp">Employee</option><option data-i18n="roleAdm">Administrator</option></select></div>
-          <div class="fld full"><label for="f-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="f-pw" readonly><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
+          <div class="fld full"><label for="f-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="f-pw" value="Staff#2026" readonly><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
         </div>
       </div>
       <div class="formbar"><span class="note" data-i18n="draftNote">Nothing is saved until you press Save employee.</span><div class="sp"><button class="btn ghost" data-go="team" data-i18n="cancel">Cancel</button><button class="btn" id="saveEmp"><svg class="ico sm"><use href="#i-check"/></svg><span data-i18n="saveEmp">Save employee</span></button></div></div>
@@ -630,7 +630,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="col">
       <div class="card"><div class="card-h"><h2 data-i18n="recent">Recent sign-in activity</h2></div><div style="margin-top:12px" id="activity"></div></div>
       <div class="card"><div class="card-h"><h2 data-i18n="policy">Password policy</h2></div><div class="policy">
-        <div><span data-i18n="pMin">Minimum length</span><b>8</b></div><div><span data-i18n="pMix">Letters and numbers</span><b>72</b></div><div><span data-i18n="pLock">Lock after</span><b data-i18n="pLockV">5 failed attempts</b></div></div></div>
+        <div><span data-i18n="pMin">Minimum length</span><b>10</b></div><div><span data-i18n="pMix">Letters and numbers</span><b data-i18n="required">Required</b></div><div><span data-i18n="pLock">Lock after</span><b data-i18n="pLockV">5 failed attempts</b></div><div><span data-i18n="pExp">Password expires</span><b data-i18n="pExpV">every 90 days</b></div></div></div>
     </div>
   </div>
 </section>
@@ -739,7 +739,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="fields" style="padding:0">
       <div class="fld"><label for="a-user" data-i18n="lUser">Username</label><input class="inp" id="a-user" value="bora.heng"></div>
       <div class="fld"><label for="a-role" data-i18n="lRole">Role</label><select class="sel inp" id="a-role"><option data-i18n="roleEmp">Employee</option><option data-i18n="roleAdm">Administrator</option></select></div>
-      <div class="fld full"><label for="a-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="a-pw" autocomplete="off" spellcheck="false"><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
+      <div class="fld full"><label for="a-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="a-pw" value="Staff#2026-bora"><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
     </div>
   </div>
   <div class="modal-f"><button class="btn ghost" data-close data-i18n="cancel">Cancel</button><button class="btn" id="accOk" data-i18n="createAcc">Create account</button></div>
@@ -766,11 +766,11 @@ backTeam:'Back to employees',addH:'Add employee',addP:'Register a new employee. 
 secPers:'Personal information',secPersS:'Name as it appears on the national ID',lKh:'Name in Khmer',lEn:'Name in Latin',phKh:'e.g. ចាន់ សុខា',phEn:'e.g. Chan Sokha',lGender:'Gender',gM:'Male',gF:'Female',lDob:'Date of birth',lNid:'National ID number',lPhone:'Phone number',lMail:'Email',lAddr:'Home address',phAddr:'House, street, sangkat, khan, province',
 secWork:'Employment',secWorkS:'Role, department and working schedule',lId:'Employee ID',idHelp:'Generated automatically',lJoin:'Join date',lPos:'Position',phPos:'e.g. Accountant',lDept:'Department',lMgr:'Reports to',lType:'Employment type',tFull:'Full-time',tPart:'Part-time',tContract:'Contract',tIntern:'Internship',lSched:'Working schedule',sShift:'Shift work',schedHelp:'On time up to 08:15:00. One second later counts as late.',
 secEmer:'Emergency contact',secEmerS:'Who to call if something happens at work',lEcName:'Contact name',lEcRel:'Relationship',rParent:'Parent',rSpouse:'Spouse',rSibling:'Sibling',rOther:'Other',lEcPhone:'Contact phone',
-secAcc:'Login account',secAccS:'Optional. Can be created later in Accounts.',mkAcc:'Create a login for this employee',mkAccS:'They can check in with the office QR and request leave.',lUser:'Username',lRole:'Role',roleEmp:'Employee',roleAdm:'Administrator',lTmpPw:'Temporary password',tmpHelp:'Share it privately. Ask the employee to change it in Profile → Security.',
+secAcc:'Login account',secAccS:'Optional. Can be created later in Accounts.',mkAcc:'Create a login for this employee',mkAccS:'They can check in with the office QR and request leave.',lUser:'Username',lRole:'Role',roleEmp:'Employee',roleAdm:'Administrator',lTmpPw:'Temporary password',tmpHelp:'The employee must change it at first sign-in.',
 draftNote:'Nothing is saved until you press Save employee.',cancel:'Cancel',saveEmp:'Save employee',idPrev:'Employee card preview',active:'Active',ready:'Ready to save',newEmp:'New employee',newEmpKh:'បុគ្គលិកថ្មី',
 ck_kh:'Name in Khmer',ck_en:'Name in Latin',ck_phone:'Phone number',ck_pos:'Position',ck_dept:'Department',saved:'Employee saved (preview only, nothing was stored)',missing:'Complete the required fields first',
 accH:'Accounts',accP:'Manage who can sign in, their role and password access.',createAcc:'Create account',aTotal:'Total accounts',aTotalF:'',aAdm:'Administrators',aAdmF:'',aActive:'Active this week',aActiveF:'',aLocked:'Locked',aLockedF:'',
-phSearchAcc:'Search username or name',thUser:'User',thLinked:'Linked employee',thLast:'Last sign-in',recent:'Recent sign-in activity',policy:'Password policy',pMin:'Minimum length',pMix:'Maximum length',required:'Required',pLock:'Lock after',pLockV:'5 failed attempts',pExp:'Password expires',pExpV:'every 90 days',
+phSearchAcc:'Search username or name',thUser:'User',thLinked:'Linked employee',thLast:'Last sign-in',recent:'Recent sign-in activity',policy:'Password policy',pMin:'Minimum length',pMix:'Letters and numbers',required:'Required',pLock:'Lock after',pLockV:'5 failed attempts',pExp:'Password expires',pExpV:'every 90 days',
 locked:'Locked',you:'You',unlock:'Unlock',reset:'Reset password',resetDone:'Password reset link prepared (preview only)',accMade:'Account created (preview only)',
 a_in:'{u} signed in',a_fail:'{n} failed sign-in attempts for {u}',a_pw:'{u} changed their password',a_new:'Account created for {u}',
 office:'Phnom Penh HQ',editProf:'Edit profile',tabInfo:'Personal info',tabWork:'Employment',tabSec:'Security',viewing:'Viewing. Press Edit profile to make changes.',editing:'Editing. Your changes are saved when you press Save changes.',editNote:'Position and employee ID can only be changed by an administrator.',saveCh:'Save changes',saveOk:'Profile updated (preview only)',roLocked:'Managed by administrators',dHR:'Human Resources',lLoc:'Work location',
@@ -802,11 +802,11 @@ backTeam:'ត្រឡប់ទៅបញ្ជីបុគ្គលិក',addH:
 secPers:'ព័ត៌មានផ្ទាល់ខ្លួន',secPersS:'ឈ្មោះដូចក្នុងអត្តសញ្ញាណប័ណ្ណ',lKh:'ឈ្មោះជាអក្សរខ្មែរ',lEn:'ឈ្មោះជាអក្សរឡាតាំង',phKh:'ឧ. ចាន់ សុខា',phEn:'ឧ. Chan Sokha',lGender:'ភេទ',gM:'ប្រុស',gF:'ស្រី',lDob:'ថ្ងៃខែឆ្នាំកំណើត',lNid:'លេខអត្តសញ្ញាណប័ណ្ណ',lPhone:'លេខទូរស័ព្ទ',lMail:'អ៊ីមែល',lAddr:'អាសយដ្ឋានផ្ទះ',phAddr:'ផ្ទះ ផ្លូវ សង្កាត់ ខណ្ឌ ខេត្ត/រាជធានី',
 secWork:'ការងារ',secWorkS:'តួនាទី នាយកដ្ឋាន និងម៉ោងធ្វើការ',lId:'លេខសម្គាល់បុគ្គលិក',idHelp:'បង្កើតដោយស្វ័យប្រវត្តិ',lJoin:'ថ្ងៃចូលធ្វើការ',lPos:'តួនាទី',phPos:'ឧ. គណនេយ្យករ',lDept:'នាយកដ្ឋាន',lMgr:'រាយការណ៍ទៅ',lType:'ប្រភេទកិច្ចសន្យា',tFull:'ពេញម៉ោង',tPart:'ក្រៅម៉ោង',tContract:'កិច្ចសន្យា',tIntern:'កម្មសិក្សា',lSched:'ម៉ោងធ្វើការ',sShift:'ធ្វើការជាវេន',schedHelp:'ទាន់ពេលដល់ម៉ោង ០៨:១៥:០០។ យឺតមួយវិនាទីក៏ត្រូវកត់ថាយឺតដែរ។',
 secEmer:'អ្នកទាក់ទងពេលអាសន្ន',secEmerS:'អ្នកដែលត្រូវទូរស័ព្ទទៅ ពេលមានអ្វីកើតឡើងក្នុងពេលធ្វើការ',lEcName:'ឈ្មោះអ្នកទាក់ទង',lEcRel:'ទំនាក់ទំនង',rParent:'ឪពុកម្តាយ',rSpouse:'ប្តី/ប្រពន្ធ',rSibling:'បងប្អូន',rOther:'ផ្សេងៗ',lEcPhone:'ទូរស័ព្ទអ្នកទាក់ទង',
-secAcc:'គណនីចូលប្រើ',secAccS:'ជម្រើស។ អាចបង្កើតនៅពេលក្រោយក្នុងផ្នែកគណនី។',mkAcc:'បង្កើតគណនីចូលប្រើសម្រាប់បុគ្គលិកនេះ',mkAccS:'ពួកគេអាចចុះវត្តមានដោយ QR ការិយាល័យ និងស្នើសុំច្បាប់។',lUser:'ឈ្មោះអ្នកប្រើ',lRole:'តួនាទីក្នុងប្រព័ន្ធ',roleEmp:'បុគ្គលិក',roleAdm:'អ្នកគ្រប់គ្រង',lTmpPw:'ពាក្យសម្ងាត់បណ្តោះអាសន្ន',tmpHelp:'ផ្ញើឱ្យបុគ្គលិកដោយឯកជន ហើយប្រាប់ឱ្យប្តូរក្នុង ប្រវត្តិរូប → សុវត្ថិភាព។',
+secAcc:'គណនីចូលប្រើ',secAccS:'ជម្រើស។ អាចបង្កើតនៅពេលក្រោយក្នុងផ្នែកគណនី។',mkAcc:'បង្កើតគណនីចូលប្រើសម្រាប់បុគ្គលិកនេះ',mkAccS:'ពួកគេអាចចុះវត្តមានដោយ QR ការិយាល័យ និងស្នើសុំច្បាប់។',lUser:'ឈ្មោះអ្នកប្រើ',lRole:'តួនាទីក្នុងប្រព័ន្ធ',roleEmp:'បុគ្គលិក',roleAdm:'អ្នកគ្រប់គ្រង',lTmpPw:'ពាក្យសម្ងាត់បណ្តោះអាសន្ន',tmpHelp:'បុគ្គលិកត្រូវប្តូរវា នៅពេលចូលលើកដំបូង។',
 draftNote:'គ្មានអ្វីត្រូវបានរក្សាទុកទេ រហូតដល់អ្នកចុច រក្សាទុកបុគ្គលិក។',cancel:'បោះបង់',saveEmp:'រក្សាទុកបុគ្គលិក',idPrev:'ការមើលឡើងដំបូងនៃកាតបុគ្គលិក',active:'កំពុងធ្វើការ',ready:'ត្រៀមរក្សាទុក',newEmp:'បុគ្គលិកថ្មី',newEmpKh:'New employee',
 ck_kh:'ឈ្មោះជាអក្សរខ្មែរ',ck_en:'ឈ្មោះជាអក្សរឡាតាំង',ck_phone:'លេខទូរស័ព្ទ',ck_pos:'តួនាទី',ck_dept:'នាយកដ្ឋាន',saved:'បានរក្សាទុកបុគ្គលិក (ការមើលឡើងដំបូងប៉ុណ្ណោះ គ្មានអ្វីត្រូវបានរក្សាទុកពិតទេ)',missing:'សូមបំពេញប្រអប់ដែលត្រូវការជាមុនសិន',
 accH:'គណនី',accP:'គ្រប់គ្រងអ្នកដែលអាចចូលប្រើ តួនាទី និងសិទ្ធិពាក្យសម្ងាត់។',createAcc:'បង្កើតគណនី',aTotal:'គណនីសរុប',aTotalF:'',aAdm:'អ្នកគ្រប់គ្រង',aAdmF:'',aActive:'សកម្មក្នុងសប្តាហ៍នេះ',aActiveF:'',aLocked:'ត្រូវបានចាក់សោ',aLockedF:'',
-phSearchAcc:'ស្វែងរកតាមឈ្មោះអ្នកប្រើ ឬឈ្មោះ',thUser:'អ្នកប្រើ',thLinked:'បុគ្គលិកដែលភ្ជាប់',thLast:'ចូលចុងក្រោយ',recent:'សកម្មភាពចូលប្រើថ្មីៗ',policy:'គោលការណ៍ពាក្យសម្ងាត់',pMin:'ប្រវែងអប្បបរមា',pMix:'ប្រវែងអតិបរមា',required:'ចាំបាច់',pLock:'ចាក់សោក្រោយ',pLockV:'ព្យាយាមខុស ៥ ដង',pExp:'ពាក្យសម្ងាត់ផុតកំណត់',pExpV:'រៀងរាល់ ៩០ ថ្ងៃ',
+phSearchAcc:'ស្វែងរកតាមឈ្មោះអ្នកប្រើ ឬឈ្មោះ',thUser:'អ្នកប្រើ',thLinked:'បុគ្គលិកដែលភ្ជាប់',thLast:'ចូលចុងក្រោយ',recent:'សកម្មភាពចូលប្រើថ្មីៗ',policy:'គោលការណ៍ពាក្យសម្ងាត់',pMin:'ប្រវែងអប្បបរមា',pMix:'អក្សរ និងលេខ',required:'ចាំបាច់',pLock:'ចាក់សោក្រោយ',pLockV:'ព្យាយាមខុស ៥ ដង',pExp:'ពាក្យសម្ងាត់ផុតកំណត់',pExpV:'រៀងរាល់ ៩០ ថ្ងៃ',
 locked:'ត្រូវបានចាក់សោ',you:'អ្នក',unlock:'ដោះសោ',reset:'កំណត់ពាក្យសម្ងាត់ឡើងវិញ',resetDone:'បានរៀបចំតំណកំណត់ពាក្យសម្ងាត់ឡើងវិញ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',accMade:'បានបង្កើតគណនី (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',
 a_in:'{u} បានចូលប្រើ',a_fail:'ការព្យាយាមចូលខុស {n} ដង សម្រាប់ {u}',a_pw:'{u} បានប្តូរពាក្យសម្ងាត់',a_new:'បានបង្កើតគណនីសម្រាប់ {u}',
 office:'ការិយាល័យកណ្តាល ភ្នំពេញ',editProf:'កែប្រវត្តិរូប',tabInfo:'ព័ត៌មានផ្ទាល់ខ្លួន',tabWork:'ការងារ',tabSec:'សុវត្ថិភាព',viewing:'កំពុងមើល។ ចុច កែប្រវត្តិរូប ដើម្បីកែប្រែ។',editing:'កំពុងកែប្រែ។ ការផ្លាស់ប្តូរនឹងត្រូវរក្សាទុក នៅពេលអ្នកចុច រក្សាទុកការកែប្រែ។',editNote:'មានតែអ្នកគ្រប់គ្រងប៉ុណ្ណោះ ដែលអាចកែតួនាទី និងលេខសម្គាល់បុគ្គលិកបាន។',saveCh:'រក្សាទុកការកែប្រែ',saveOk:'បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិរូប (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',roLocked:'គ្រប់គ្រងដោយអ្នកគ្រប់គ្រង',dHR:'ធនធានមនុស្ស',lLoc:'ទីតាំងធ្វើការ',
@@ -1158,11 +1158,11 @@ $('.content').addEventListener('click',ev=>{
     D.leaves.push({n:Date.now(),eid:$('#lv-e').value,type:$('#lv-t').value,d:(new Date(z)-new Date(a))/864e5+1,r:a+' – '+z,status:'Pending'});refresh()}
   else if(act==='csv')csv();
 });
-const cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}; // quote + block spreadsheet formula injection
-const saveCsv=(name,head,rows)=>{const u=URL.createObjectURL(new Blob(['\ufeff'+[head,...rows].map(r=>r.map(cell).join(',')).join('\n')],{type:'text/csv'}));const a=el('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)};
-function csv(){saveCsv(`attendance-${day()}.csv`,['ID','Name','Check-in','Check-out','Status'],E.map(e=>[e.id,e.en,e.i,e.o,e.s]))}
-function csvEmp(){saveCsv(`employees-${day()}.csv`,['ID','Name','Name (Khmer)','Position','Department','Phone','Joined'],E.map(e=>[e.id,e.en,e.kh,e.pos[0],t('d'+e.d),e.ph,e.j]))}
-$$('[data-toast="tExport"],[data-toast="tManual"]').forEach(b=>b.replaceWith(Object.assign(b.cloneNode(true),{onclick:b.dataset.toast==='tExport'?(b.closest('#v-team')?csvEmp:csv):()=>go('attendance')})));
+function csv(){
+  const u=URL.createObjectURL(new Blob(['\ufeffID,Name,Check-in,Check-out,Status\n'+E.map(e=>[e.id,e.en,e.i,e.o,e.s].join(',')).join('\n')],{type:'text/csv'}));
+  const a=el('a');a.href=u;a.download=`attendance-${day()}.csv`;a.click();URL.revokeObjectURL(u);
+}
+$$('[data-toast="tExport"],[data-toast="tManual"]').forEach(b=>b.replaceWith(Object.assign(b.cloneNode(true),{onclick:b.dataset.toast==='tExport'?csv:()=>go('attendance')})));
 
 $('#saveEmp').onclick=()=>{
   const miss=REQ.find(([id])=>!$('#'+id).value.trim());

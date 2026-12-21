@@ -5,11 +5,16 @@
   const TYPES = ['Full-time','Part-time','Contract','Intern'];
   const SCHED = ['08:00-17:00','09:00-18:00','Shift'];
   const REL = ['Parent','Spouse','Sibling','Other'];
-  const STATE = { Present:'ok', Late:'late', 'On Leave':'leave', Absent:'absent', Pending:'absent' };
+  const STATE = { Present:'ok', Late:'late', 'On Leave':'leave', Absent:'absent', Pending:'pending', Off:'off' };
+  T.en.st_off = 'Day off'; T.km.st_off = 'ថ្ងៃឈប់សម្រាក';
+  T.en.st_pending = 'Not checked in'; T.km.st_pending = 'មិនទាន់ចុះវត្តមាន';
+  document.head.appendChild(document.createElement('style')).textContent = '.chip.off,.chip.pending{background:var(--soft);color:var(--muted)}';
   const TEXT = ['f-kh','f-en','f-phone','f-pos','f-mail','f-addr','f-nid','f-ec','f-ep','f-dob','f-join'];
   const safe = s => String(s ?? '').replace(/[<>"]/g, '');
   let editId = null, last = '', pending = 0;
   T.en['d-1'] = T.km['d-1'] = '—';
+  T.en.delTxt = '{n} will be removed from the list and their login deleted. Their attendance and leave history is kept.';
+  T.km.delTxt = '{n} នឹងត្រូវដកចេញពីបញ្ជី ហើយគណនីចូលប្រើត្រូវលុប។ ប្រវត្តិវត្តមាន និងច្បាប់នៅតែរក្សាទុក។';
 
   async function api(url, method = 'GET', body) {
     const r = await fetch(url, { method, headers: body && { 'Content-Type':'application/json' }, body: body && JSON.stringify(body) });
@@ -26,8 +31,8 @@
   }
 
   async function load(force) {
-    const [dash, list, lv, us, of, pics, mine] = await Promise.all(['/api/dashboard', '/api/v2/employees', '/api/leaves', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary'].map(u => api(u)));
-    const json = JSON.stringify([dash.rows, list, lv, us, of, pics, mine]);
+    const [dash, list, lv, us, of, pics, mine, hist, hol] = await Promise.all(['/api/dashboard', '/api/v2/employees', '/api/leaves', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/dashboard/history', '/api/holidays'].map(u => api(u)));
+    const json = JSON.stringify([dash.rows, list, lv, us, of, pics, mine, hist, hol]);
     if (!force && (json === last || location.hash === '#add' || document.activeElement?.matches('input, select, textarea'))) return;
     const full = String(dash.lateAfter), hm = full.slice(0, 5); // ម៉ោង "យឺត" តាម .env (LATE_AFTER)
     T.en.sLateU = 'after ' + hm; T.km.sLateU = 'ក្រោយម៉ោង ' + hm;
@@ -44,7 +49,9 @@
     T.en.sAbsentF = 'Have not checked in yet today';
     T.km.sAbsentF = 'មិនទាន់ចុះវត្តមានថ្ងៃនេះ';
     ['sLateU', 'schedHelp', 'sPresentF', 'sLateF', 'sLeaveF', 'sAbsentF'].forEach(k => { const n = $(`[data-i18n="${k}"]`); if (n) n.textContent = t(k); });
-    last = json; pending = dash.pendingLeaves; leaves = lv; users = us; office = of; summary = mine; photoCss(pics);
+    last = json; pending = dash.pendingLeaves; history = hist; dayOff = dash.dayOff; total = dash.total;
+    holidays.clear(); hol.forEach(h => holidays.set(h.event_date, h));
+    leaves = lv; users = us; office = of; summary = mine; photoCss(pics);
     const today = new Map(dash.rows.map(r => [r.id, r]));
     RAW.clear();
     E.splice(0, E.length, ...list.map(x => {
@@ -101,7 +108,7 @@
     const x = RAW.get($('#delOk').dataset.id);
     closeM();
     if (!x) return;
-    try { await api('/api/employees/' + x.id, 'DELETE'); await load(true); toast('', 'Deleted'); }
+    try { await api('/api/employees/' + x.id, 'DELETE'); await load(true); toast('', L('Removed from the list. Attendance history is kept.', 'បានដកចេញពីបញ្ជី។ ប្រវត្តិវត្តមានត្រូវបានរក្សាទុក។')); }
     catch (e) { fail(e); }
   };
 
@@ -116,7 +123,8 @@
     }
   }, true);
 
-  let leaves = [], users = [], office = {}, me = {}, summary = null;
+  let leaves = [], users = [], office = {}, me = {}, summary = null, history = null, dayOff = null, total = 0;
+  const holidays = new Map(); // 'YYYY-MM-DD' -> วันឈប់សម្រាកពី database
   const code = id => 'ST-' + String(id).padStart(4, '0');
   const emp = id => E.find(e => e.id === code(id));
   const L = (en, km) => lang === 'km' ? km : en;
@@ -154,13 +162,8 @@
     $('#accCount').textContent = users.length;
     $('#a-emp').innerHTML = E.map(e => [Number(e.id.slice(3)), e]).filter(([id]) => !users.some(u => u.employee_id === id))
       .map(([id, e]) => `<option value="${id}">${e.en}</option>`).join('');
-    const nums = [users.length, users.filter(u => u.role === 'admin').length, users.filter(u => u.last_login_at && Date.now() - new Date(u.last_login_at) < 7 * 864e5).length, users.filter(u => u.status === 'locked').length];
+    const nums = [users.length, users.filter(u => u.role === 'admin').length, users.filter(u => u.last_login_at).length, users.filter(u => u.status === 'locked').length];
     $$('#v-accounts .mini-stats .num b').forEach((n, i) => { n.textContent = nums[i]; });
-    $$('#v-accounts .mini-stats .stat').forEach((c, i) => { // ភាគបែង និង meter ត្រូវតាមចំនួនគណនីពិត
-      const sp = c.querySelector('.num span.tnum'), m = c.querySelector('.meter i');
-      if (sp) sp.textContent = '/ ' + users.length;
-      if (m) m.style.width = (users.length ? nums[i] / users.length * 100 : 0) + '%';
-    });
   };
 
   // ----- រូបថត -----
@@ -212,6 +215,7 @@
     const ymd = d => d.toLocaleDateString('en-CA');
     const seen = new Map(summary.days.map(d => [d.date, d.late]));
     const off = new Set();
+    const hol = new Set(summary.holidays || []);
     summary.leave.forEach(l => {
       for (let d = new Date(l.start_date + 'T00:00'); d <= new Date(l.end_date + 'T00:00'); d.setDate(d.getDate() + 1)) off.add(ymd(d));
     });
@@ -222,7 +226,7 @@
       let c = '';
       if (seen.has(key)) { c = seen.get(key) ? 'l' : 'ok'; if (seen.get(key)) late++; else ok++; }
       else if (off.has(key)) c = 'v';
-      if (dt.getDay() % 6 !== 0 && dt <= today && !off.has(key)) working++;
+      if (dt.getDay() % 6 !== 0 && dt <= today && !off.has(key) && !hol.has(key)) working++;
       cells.push(c);
     }
     const rate = working ? Math.min(100, Math.round((ok + late) / working * 100)) : 0;
@@ -248,10 +252,6 @@
       box[i].querySelector('.meter').style.display = 'none';
     });
   }
-
-  // password បណ្តោះអាសន្នចៃដន្យរាល់ពេលបើកទម្រង់ (មិនប្រើ password ថេរក្នុង code)
-  const randomPw = () => { const c = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, n => c[n % c.length]).join(''); };
-  $$('[data-open="m-account"]').forEach(b => b.addEventListener('click', () => { $('#a-pw').value = randomPw(); }));
 
   const base = renderAll;
   renderAll = () => { base(); drawLeave(); drawQR(); renderAcc(); drawProfile(); };
@@ -295,6 +295,90 @@
     } else if (hit.classList.contains('bell')) toast('', L(`${pending} pending leave request(s)`, `សំណើច្បាប់រង់ចាំ ${pending}`));
     else toast('', L('Not available yet', 'មិនទាន់មាន'));
   }, true);
+
+
+  // ================= ផ្នែកថ្មី: ក្រាហ្វ ៧ ថ្ងៃពិត, ថ្ងៃឈប់សម្រាក, Report CSV =================
+  const ymdOf = d => d.toLocaleDateString('en-CA');
+  const khKey = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+  // ក្រាហ្វ "7 ថ្ងៃធ្វើការចុងក្រោយ" ពីទិន្នន័យពិត
+  function drawBars() {
+    if (!history) return;
+    const n = Math.max(1, total || history.employees || 1);
+    $('#bars').innerHTML = history.days.map(d => {
+      const isToday = d.date === history.today;
+      return `<div class="bar${isToday ? ' today' : ''}" title="${d.date} — ${L('On time', 'ទាន់ពេល')}: ${d.ontime} / ${L('Late', 'យឺត')}: ${d.late}">` +
+        `<i class="b" style="height:${d.late / n * 100}%"></i><i class="a has-b" style="height:${d.ontime / n * 100}%"></i></div>`;
+    }).join('');
+    const dow = lang === 'km' ? T.km.dow : T.en.dow;
+    $('#barx').innerHTML = history.days.map(d => {
+      const dt = new Date(d.date + 'T00:00');
+      return `<span class="${d.date === history.today ? 'today' : ''}">${dow[(dt.getDay() + 6) % 7]}</span>`;
+    }).join('');
+  }
+
+  // ពាក្យ​ប្រាប់ថា ថ្ងៃនេះជាថ្ងៃឈប់សម្រាក
+  function drawDayOff() {
+    if (!dayOff) return;
+    const line = $('#todayLine');
+    if (!dayOff.off) return;
+    const name = dayOff.holiday ? (lang === 'km' ? dayOff.holiday.title_kh : dayOff.holiday.title_en) : L('Weekend', 'ចុងសប្តាហ៍');
+    line.textContent += ' · ' + L('Day off', 'ថ្ងៃឈប់សម្រាក') + ' (' + safe(name) + ')';
+  }
+
+  // ប្រតិទិន: ថ្ងៃឈប់សម្រាកមកពី database (admin អាចបន្ថែម/លុបបាន)
+  eventsFor = (y, m, d) => {
+    const h = holidays.get(khKey(y, m, d));
+    return h ? [{ t: 'h', title: lang === 'km' ? h.title_kh : h.title_en, time: '' }] : [];
+  };
+  const calBase = renderCal;
+  renderCal = () => {
+    calBase();
+    const key = khKey(sel.getFullYear(), sel.getMonth(), sel.getDate()), h = holidays.get(key);
+    const box = $('#agenda');
+    box.insertAdjacentHTML('beforeend', h
+      ? `<div style="padding-top:10px">${b('delhol', h.id, L('Remove this day off', 'លុបថ្ងៃឈប់សម្រាកនេះ'), 1)}</div>`
+      : `<div style="padding-top:10px">${b('addhol', key, L('Mark as a day off', 'កំណត់ជាថ្ងៃឈប់សម្រាក'), 1)}</div>`);
+  };
+
+  // Report: ទាញយកជា CSV តាមចន្លោះថ្ងៃ (មួយជួរ = បុគ្គលិកម្នាក់ក្នុងមួយថ្ងៃធ្វើការ)
+  const reportBox = () => {
+    const first = ymdOf(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <input class="inp" type="date" id="rp-a" style="width:150px" value="${first}">
+      <input class="inp" type="date" id="rp-b" style="width:150px" value="${ymdOf(new Date())}">
+      ${b('report', 0, L('Download report', 'ទាញយក Report'))}</span>`;
+  };
+  const downloadReport = () => {
+    const a = $('#rp-a')?.value, z = $('#rp-b')?.value;
+    if (!a || !z || z < a) return toast('', L('Check the dates', 'សូមពិនិត្យកាលបរិច្ឆេទ'));
+    location.href = `/api/reports/attendance?from=${a}&to=${z}`;
+  };
+  // ប៊ូតុង "Export CSV" ចាស់ (ដែលបញ្ចេញតែទិន្នន័យថ្ងៃនេះក្នុង browser) => ទៅ Report ពិត
+  window.addEventListener('click', ev => {
+    if (!ev.target.closest('[data-act="csv"], [data-toast="tExport"]')) return;
+    ev.stopPropagation(); ev.preventDefault();
+    if (location.hash !== '#attendance') go('attendance');
+    setTimeout(() => $('#rp-a')?.scrollIntoView({ block: 'center' }), 50);
+  }, true);
+
+  Object.assign(actions, {
+    report: downloadReport,
+    addhol: key => {
+      const title = prompt(L('Name of this day off (e.g. Company anniversary)', 'ឈ្មោះថ្ងៃឈប់សម្រាក (ឧ. ខួបក្រុមហ៊ុន)'));
+      if (title === null) return;
+      run(() => api('/api/holidays', 'POST', { date: key, title_en: title, title_kh: title }));
+    },
+    delhol: id => confirm(L('Remove this day off?', 'លុបថ្ងៃឈប់សម្រាកនេះ?')) && run(() => api('/api/holidays/' + id, 'DELETE')),
+  });
+
+  const base2 = renderAll;
+  renderAll = () => {
+    base2();
+    drawBars(); drawDayOff();
+    const act = $('#v-attendance .page-head .actions'); // ដាក់ប្រអប់ជ្រើសថ្ងៃក្បែរប៊ូតុង
+    if (act) act.innerHTML = reportBox();
+  };
 
   function fillProfile() {
     if (!$('#editBar').hidden) return;

@@ -32,8 +32,8 @@ button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9p
   <button id="pwb" data-t="upd">Update password</button></div>
 </main><div id="msg"></div>
 <script>
-const T={en:{today:'Today',in:'Check-in',outl:'Check-out',scan:'To check in or out, scan the office QR code with your phone camera.',lv:'Request leave',send:'Send request',my:'My leave requests',pw:'Change password',upd:'Update password',Present:'On time',Late:'Late','On Leave':'On leave',Absent:'Absent',Pending:'Not checked in'},
- km:{today:'ថ្ងៃនេះ',in:'ម៉ោងចូល',outl:'ម៉ោងចេញ',scan:'ដើម្បីចុះវត្តមាន សូមស្កេន QR របស់ការិយាល័យដោយកាមេរ៉ាទូរស័ព្ទ។',lv:'ស្នើសុំច្បាប់',send:'ផ្ញើសំណើ',my:'សំណើច្បាប់របស់ខ្ញុំ',pw:'ប្តូរពាក្យសម្ងាត់',upd:'ធ្វើបច្ចុប្បន្នភាព',Present:'ទាន់ពេល',Late:'យឺត','On Leave':'ឈប់សម្រាក',Absent:'អវត្តមាន',Pending:'មិនទាន់ចុះវត្តមាន'}};
+const T={en:{today:'Today',in:'Check-in',outl:'Check-out',scan:'To check in or out, scan the office QR code with your phone camera.',lv:'Request leave',send:'Send request',my:'My leave requests',pw:'Change password',upd:'Update password',Present:'On time',Late:'Late','On Leave':'On leave',Absent:'Absent',Pending:'Not checked in',Off:'Day off'},
+ km:{today:'ថ្ងៃនេះ',in:'ម៉ោងចូល',outl:'ម៉ោងចេញ',scan:'ដើម្បីចុះវត្តមាន សូមស្កេន QR របស់ការិយាល័យដោយកាមេរ៉ាទូរស័ព្ទ។',lv:'ស្នើសុំច្បាប់',send:'ផ្ញើសំណើ',my:'សំណើច្បាប់របស់ខ្ញុំ',pw:'ប្តូរពាក្យសម្ងាត់',upd:'ធ្វើបច្ចុប្បន្នភាព',Present:'ទាន់ពេល',Late:'យឺត','On Leave':'ឈប់សម្រាក',Absent:'អវត្តមាន',Pending:'មិនទាន់ចុះវត្តមាន',Off:'ថ្ងៃឈប់សម្រាក'}};
 let lang=localStorage.getItem('st_lang')==='km'?'km':'en';
 const $=s=>document.querySelector(s),t=k=>T[lang][k]||k;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

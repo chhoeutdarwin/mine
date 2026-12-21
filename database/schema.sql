@@ -11,6 +11,7 @@ CREATE TABLE employees (
   employment_type ENUM('Full-time','Part-time','Contract','Intern') DEFAULT 'Full-time',
   work_schedule VARCHAR(20) DEFAULT '08:00-17:00', photo_path VARCHAR(255),
   emergency_name VARCHAR(100), emergency_relation VARCHAR(30), emergency_phone VARCHAR(20),
+  active TINYINT(1) NOT NULL DEFAULT 1, left_date DATE, -- active=0: ដកចេញពីបញ្ជី តែរក្សាប្រវត្តិវត្តមាន/ច្បាប់
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (department_id) REFERENCES departments(id) ON DELETE SET NULL,
   FOREIGN KEY (manager_id) REFERENCES employees(id) ON DELETE SET NULL);
@@ -25,6 +26,7 @@ CREATE TABLE attendance (
   id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NOT NULL, work_date DATE NOT NULL, check_in TIME, check_out TIME,
   check_in_method VARCHAR(10), check_in_dist SMALLINT, check_out_method VARCHAR(10), check_out_dist SMALLINT,
   status ENUM('Present','Late','Absent','Checked-Out') NOT NULL DEFAULT 'Absent', UNIQUE (employee_id, work_date),
+  INDEX idx_att_date (work_date),
   FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE);
 CREATE TABLE leave_requests (
   id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NOT NULL, leave_type VARCHAR(30) NOT NULL DEFAULT 'Annual',

@@ -1,12 +1,12 @@
 // Phase 1: បុគ្គលិកព័ត៌មានពេញលេញ (ដាក់ក្បែរ server.js)
-module.exports = (app, db, { wrap, adminOnly }) => {
+module.exports = (app, db, { wrap, adminOnly, rules }) => {
   const COLS = ['name','name_kh','position','email','phone','department_id','join_date','dob','national_id',
     'address','gender','employment_type','work_schedule','emergency_name','emergency_relation','emergency_phone'];
   const read = body => COLS.map(c => String(body[c] ?? '').replace(/[<>]/g, '').trim() || null);
   const valid = v => v[0] && v[1]; // name និង name_kh
 
   app.get('/api/v2/employees', adminOnly, wrap(async (req, res) => {
-    const [rows] = await db.query(`SELECT id, ${COLS.join(', ')} FROM employees ORDER BY id`);
+    const [rows] = await db.query(`SELECT id, ${COLS.join(', ')} FROM employees WHERE active = 1 ORDER BY id`);
     res.json(rows);
   }));
 
@@ -43,14 +43,20 @@ module.exports = (app, db, { wrap, adminOnly }) => {
     const [[employee]] = await db.query(
       `SELECT e.*, d.name_en AS dept_en, d.name_kh AS dept_kh FROM employees e
        LEFT JOIN departments d ON d.id = e.department_id WHERE e.id = ?`, [id]);
+    // "late" uses the same rule as the dashboard (the employee's own schedule, no lateness on days off)
     const [days] = await db.query(
-      "SELECT work_date, check_in FROM attendance WHERE employee_id = ? AND check_in IS NOT NULL AND work_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')", [id]);
+      `SELECT a.work_date, ${rules.isLateSql('a', 'e')} AS late
+       FROM attendance a JOIN employees e ON e.id = a.employee_id
+       WHERE a.employee_id = ? AND a.check_in IS NOT NULL AND a.work_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`, [id]);
     const [leave] = await db.query(
       "SELECT leave_type, start_date, end_date FROM leave_requests WHERE employee_id = ? AND status = 'Approved' AND YEAR(start_date) = YEAR(CURDATE())", [id]);
+    const [hol] = await db.query(
+      "SELECT event_date FROM calendar_events WHERE type = 'holiday' AND YEAR(event_date) = YEAR(CURDATE())");
     res.json({
       employee,
-      days: days.map(d => ({ date: d.work_date, late: d.check_in > req.user.lateAfter })),
+      days: days.map(d => ({ date: d.work_date, late: Number(d.late) === 1 })),
       leave,
+      holidays: hol.map(h => h.event_date),
     });
   }));
 

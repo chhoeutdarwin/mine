@@ -17,8 +17,17 @@ const bcrypt = require('bcryptjs');
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
   });
-  const hash = await bcrypt.hash(password, 12);
-  await db.query("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')", [username, hash]);
-  console.log('Admin created: ' + username);
+  const hash = await bcrypt.hash(password, 10);
+  // បង្កើតកំណត់ត្រាបុគ្គលិកភ្ជាប់ជាមួយ Admin ផង ដើម្បីឲ្យ Boss មានអត្តលេខ (ឧ. ST-0001), ចុះវត្តមានបាន, និង Profile រក្សាទុកបាន
+  await db.beginTransaction();
+  try {
+    const [emp] = await db.query("INSERT INTO employees (name, position) VALUES (?, 'Administrator')", [username]);
+    await db.query("INSERT INTO users (username, password_hash, role, employee_id) VALUES (?, ?, 'admin', ?)", [username, hash, emp.insertId]);
+    await db.commit();
+    console.log('Admin created: ' + username + '  (employee ID ST-' + String(emp.insertId).padStart(4, '0') + ')');
+  } catch (e) {
+    await db.rollback();
+    throw e;
+  }
   await db.end();
 })().catch(e => { console.error('Failed:', e.message); process.exit(1); });
