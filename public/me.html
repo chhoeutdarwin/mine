@@ -2,56 +2,109 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Staff Tracker</title><link rel="icon" href="/logo.svg">
+<meta name="theme-color" content="#0f1b2d">
+<title>My attendance · Staff Tracker</title><link rel="icon" href="/logo.svg">
 <style>
-:root{--bg:#eff3f8;--card:#fff;--ink:#0f1b2d;--muted:#63738a;--line:#e1e7ef;--accent:#0d9488;--warn:#d98a06;--bad:#d63a42;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0a1120;--card:#111a2e;--ink:#e8edf6;--muted:#8c99b0;--line:#212f48;--accent:#2dd4bf}}
+:root{--bg:#eff3f8;--card:#fff;--ink:#0f1b2d;--muted:#63738a;--line:#e1e7ef;--accent:#0d9488;--warn:#d98a06;--bad:#d63a42;--ok:#0d9488;--off:#8c99b0}
+:root[data-theme=dark]{--bg:#0a1120;--card:#111a2e;--ink:#e8edf6;--muted:#8c99b0;--line:#212f48;--accent:#2dd4bf;--ok:#2dd4bf}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,'Kantumruy Pro','Noto Sans Khmer',sans-serif;background:var(--bg);color:var(--ink)}
-header{background:#0f1b2d;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}header b{flex:1}
+header{background:#0f1b2d;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+.av{width:38px;height:38px;border-radius:50%;background:#0d9488;display:grid;place-items:center;font-weight:700;overflow:hidden;flex:none}.av img{width:100%;height:100%;object-fit:cover}
+header .nm{flex:1;min-width:0}header .nm b,header .nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header small{opacity:.7}
 main{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}h2{margin:0 0 10px;font-size:16px}
 button,input,select{font:inherit;color:inherit}input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);margin:4px 0}
-button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:600;cursor:pointer}button.g{background:none;color:#fff;border:1px solid #ffffff55}
-.big{font-size:28px;font-weight:700}.m{color:var(--muted)}.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
-#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#0f1b2d;color:#fff;padding:12px;border-radius:10px;display:none}
+button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
+button.g{background:none;color:#fff;border:1px solid #ffffff55;padding:6px 10px}button.s{padding:4px 10px;background:none;color:var(--bad);border:1px solid var(--bad);font-size:13px}
+.big{font-size:28px;font-weight:700}.m{color:var(--muted)}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.banner{background:#fff4d6;color:#7a5200;border:1px solid #f0d28a;border-radius:10px;padding:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.stats b{display:block;font-size:22px}.stats span{font-size:12px;color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;font-size:12px;text-align:center}
+.cal i{font-style:normal;color:var(--muted)}.cal div{padding:6px 0;border-radius:8px;background:var(--bg)}
+.cal .Present{background:#c9f1e8;color:#065f55}.cal .Late{background:#fde8b8;color:#7a5200}.cal .On\ Leave{background:#d9e4fb;color:#254a9a}.cal .Absent{background:#fbd5d8;color:#8f1f26}.cal .t{outline:2px solid var(--accent)}
+:root[data-theme=dark] .cal .Present,:root[data-theme=dark] .cal .Late,:root[data-theme=dark] .cal .On\ Leave,:root[data-theme=dark] .cal .Absent{color:#111}
+.cal .Day\ Off,.cal .Pending{opacity:.55}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;background:#0f1b2d;color:#fff;padding:12px;border-radius:10px;display:none;z-index:9}#msg.bad{background:var(--bad)}
+.hide{display:none!important}
 </style></head>
 <body>
-<header><b id="who">Staff Tracker</b><button class="g" id="lang">ខ្មែរ</button><button class="g" id="out">Logout</button></header>
+<header><div class="av" id="av">?</div><div class="nm"><b id="who">Staff Tracker</b><small id="sub"></small></div>
+ <button class="g" id="theme" aria-label="Theme">◐</button><button class="g" id="lang">ខ្មែរ</button><button class="g" id="out" data-t="logout">Logout</button></header>
 <main>
- <div class="card"><h2 data-t="today">Today</h2><div class="big" id="state">—</div>
+ <div class="banner hide" id="pwBanner" data-t="mustPw">For your security, please set a new password before you continue.</div>
+ <div class="card" id="cToday"><h2 data-t="today">Today</h2><div class="big" id="state">—</div>
   <p class="m"><span data-t="in">Check-in</span>: <b id="tin">—</b> · <span data-t="outl">Check-out</span>: <b id="tout">—</b></p>
+  <p class="m" id="dayoff"></p>
   <p class="m" data-t="scan">To check in or out, scan the office QR code with your phone camera.</p></div>
- <div class="card"><h2 data-t="lv">Request leave</h2>
-  <select id="lt"><option>Annual</option><option>Sick</option><option>Unpaid</option><option>Other</option></select>
-  <input type="date" id="la"><input type="date" id="lb"><input id="lr" maxlength="200" placeholder="Reason">
+ <div class="card" id="cMonth"><h2><span data-t="month">This month</span> · <span id="mLabel"></span></h2>
+  <div class="stats"><div><b id="sP">0</b><span data-t="Present">On time</span></div><div><b id="sL">0</b><span data-t="Late">Late</span></div><div><b id="sV">0</b><span data-t="On Leave">On leave</span></div><div><b id="sA">0</b><span data-t="Absent">Absent</span></div></div>
+  <div class="cal" id="cal"></div></div>
+ <div class="card" id="cEvents"><h2 data-t="upc">Upcoming holidays &amp; events</h2><div id="events"></div></div>
+ <div class="card" id="cLeave"><h2 data-t="lv">Request leave</h2>
+  <select id="lt"><option value="Annual"></option><option value="Sick"></option><option value="Unpaid"></option><option value="Other"></option></select>
+  <label class="m" for="la" data-t="from">From</label><input type="date" id="la"><label class="m" for="lb" data-t="to">To</label><input type="date" id="lb"><input id="lr" maxlength="200" placeholder="Reason">
   <button id="send" data-t="send">Send request</button></div>
- <div class="card"><h2 data-t="my">My leave requests</h2><div id="list"></div></div>
+ <div class="card" id="cList"><h2 data-t="my">My leave requests</h2><div id="list"></div></div>
  <div class="card"><h2 data-t="pw">Change password</h2>
   <input type="password" id="p0" placeholder="Current password" autocomplete="current-password">
   <input type="password" id="p1" placeholder="New password (8+ characters)" autocomplete="new-password">
   <button id="pwb" data-t="upd">Update password</button></div>
-</main><div id="msg"></div>
+</main><div id="msg" role="status"></div>
 <script>
-const T={en:{today:'Today',in:'Check-in',outl:'Check-out',scan:'To check in or out, scan the office QR code with your phone camera.',lv:'Request leave',send:'Send request',my:'My leave requests',pw:'Change password',upd:'Update password',Present:'On time',Late:'Late','On Leave':'On leave',Absent:'Absent',Pending:'Not checked in',Off:'Day off'},
- km:{today:'ថ្ងៃនេះ',in:'ម៉ោងចូល',outl:'ម៉ោងចេញ',scan:'ដើម្បីចុះវត្តមាន សូមស្កេន QR របស់ការិយាល័យដោយកាមេរ៉ាទូរស័ព្ទ។',lv:'ស្នើសុំច្បាប់',send:'ផ្ញើសំណើ',my:'សំណើច្បាប់របស់ខ្ញុំ',pw:'ប្តូរពាក្យសម្ងាត់',upd:'ធ្វើបច្ចុប្បន្នភាព',Present:'ទាន់ពេល',Late:'យឺត','On Leave':'ឈប់សម្រាក',Absent:'អវត្តមាន',Pending:'មិនទាន់ចុះវត្តមាន',Off:'ថ្ងៃឈប់សម្រាក'}};
-let lang=localStorage.getItem('st_lang')==='km'?'km':'en';
-const $=s=>document.querySelector(s),t=k=>T[lang][k]||k;
+const T={en:{logout:'Logout',today:'Today',in:'Check-in',outl:'Check-out',scan:'To check in or out, scan the office QR code with your phone camera.',lv:'Request leave',send:'Send request',my:'My leave requests',pw:'Change password',upd:'Update password',month:'This month',upc:'Upcoming holidays & events',from:'From',to:'To',
+  Present:'On time',Late:'Late','On Leave':'On leave',Absent:'Absent',Pending:'Not checked in','Day Off':'Day off',Annual:'Annual leave',Sick:'Sick leave',Unpaid:'Unpaid leave',Other:'Other',
+  PendingS:'Pending',Approved:'Approved',Rejected:'Rejected',cancel:'Cancel',reason:'Reason',cur:'Current password',nw:'New password (8+ characters)',none:'Nothing yet',holiday:'Holiday',event:'Event',
+  mustPw:'For your security, please set a new password before you continue.',sent:'Request sent',cancelled:'Request cancelled',pwdone:'Password updated',ask:'Cancel this leave request?',weekdays:['M','T','W','T','F','S','S'],dayoff:'Day off: '},
+ km:{logout:'ចាកចេញ',today:'ថ្ងៃនេះ',in:'ម៉ោងចូល',outl:'ម៉ោងចេញ',scan:'ដើម្បីចុះវត្តមាន សូមស្កេន QR របស់ការិយាល័យដោយកាមេរ៉ាទូរស័ព្ទ។',lv:'ស្នើសុំច្បាប់',send:'ផ្ញើសំណើ',my:'សំណើច្បាប់របស់ខ្ញុំ',pw:'ប្តូរពាក្យសម្ងាត់',upd:'ធ្វើបច្ចុប្បន្នភាព',month:'ខែនេះ',upc:'ថ្ងៃឈប់ និងព្រឹត្តិការណ៍ខាងមុខ',from:'ចាប់ពី',to:'ដល់',
+  Present:'ទាន់ពេល',Late:'យឺត','On Leave':'ឈប់សម្រាក',Absent:'អវត្តមាន',Pending:'មិនទាន់ចុះវត្តមាន','Day Off':'ថ្ងៃឈប់សម្រាក',Annual:'ច្បាប់ប្រចាំឆ្នាំ',Sick:'ច្បាប់ឈឺ',Unpaid:'ច្បាប់គ្មានប្រាក់ខែ',Other:'ផ្សេងៗ',
+  PendingS:'កំពុងរង់ចាំ',Approved:'អនុម័ត',Rejected:'បដិសេធ',cancel:'បោះបង់',reason:'មូលហេតុ',cur:'ពាក្យសម្ងាត់បច្ចុប្បន្ន',nw:'ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៨ តួ)',none:'មិនទាន់មាន',holiday:'ថ្ងៃឈប់',event:'ព្រឹត្តិការណ៍',
+  mustPw:'ដើម្បីសុវត្ថិភាព សូមកំណត់ពាក្យសម្ងាត់ថ្មីជាមុនសិន ទើបបន្តបាន។',sent:'បានផ្ញើសំណើ',cancelled:'បានបោះបង់សំណើ',pwdone:'បានប្តូរពាក្យសម្ងាត់',ask:'បោះបង់សំណើច្បាប់នេះមែនទេ?',weekdays:['ច','អ','ព','ព្រ','ស','ស','អា'],dayoff:'ថ្ងៃឈប់៖ '}};
+let lang=localStorage.getItem('st_lang')||localStorage.getItem('st-lang');lang=lang==='km'?'km':'en';
+let theme=localStorage.getItem('st_theme')||localStorage.getItem('st-theme')||'light';
+const $=s=>document.querySelector(s),t=k=>T[lang][k]??k;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const say=m=>{const e=$('#msg');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',3500)};
-async function api(u,m='GET',b){const r=await fetch(u,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b&&JSON.stringify(b)});
- if(r.status===401){location.replace('/login.html');throw 0}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Error');return d}
-function lab(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));$('#lang').textContent=lang==='en'?'ខ្មែរ':'EN'}
-async function load(){
- const [me,att,lv]=await Promise.all([api('/api/me'),api('/api/attendance'),api('/api/leaves')]);
- if(me.role==='admin')return location.replace('/');
- $('#who').textContent=me.username;const a=att[0]||{};
- $('#state').textContent=t(a.state||'Pending');$('#tin').textContent=(a.check_in||'—').slice(0,5);$('#tout').textContent=(a.check_out||'—').slice(0,5);
- $('#list').innerHTML=lv.map(l=>`<div class="row"><span>${esc(l.leave_type)} · ${esc(l.start_date)} → ${esc(l.end_date)}</span><b>${esc(l.status)}</b></div>`).join('')||'<p class="m">—</p>';
+const say=(m,bad)=>{const e=$('#msg');e.textContent=m;e.className=bad?'bad':'';e.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>e.style.display='none',3500)};
+let me=null,locked=false;
+async function api(u,m='GET',b){const r=await fetch(u,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b&&JSON.stringify(b),credentials:'same-origin'});
+ if(r.status===401){location.replace('/login.html');throw 0}const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Error');e.code=d.code;throw e}return d}
+const nm=()=>me?(lang==='km'&&me.nameKh?me.nameKh:me.name||me.username):'';
+function applyTheme(){document.documentElement.dataset.theme=theme}
+function lab(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));
+ $('#lang').textContent=lang==='en'?'ខ្មែរ':'EN';
+ ['Annual','Sick','Unpaid','Other'].forEach((k,i)=>$('#lt').options[i].textContent=t(k));
+ $('#lr').placeholder=t('reason');$('#p0').placeholder=t('cur');$('#p1').placeholder=t('nw');if(me)$('#who').textContent=nm()}
+const ymd=d=>d.toLocaleDateString('en-CA');
+function setLocked(v){locked=v;$('#pwBanner').classList.toggle('hide',!v);['cToday','cMonth','cEvents','cLeave','cList'].forEach(i=>$('#'+i).classList.toggle('hide',v))}
+function drawMonth(m){
+ $('#mLabel').textContent=m.month;$('#sP').textContent=m.present;$('#sL').textContent=m.late;$('#sV').textContent=m.onLeave;$('#sA').textContent=m.absent;
+ const first=new Date(m.month+'-01T00:00:00'),pad=(first.getDay()+6)%7,td=ymd(new Date());
+ $('#cal').innerHTML=t('weekdays').map(d=>`<i>${esc(d)}</i>`).join('')+'<span></span>'.repeat(pad)+m.days.map(d=>`<div class="${esc(d.state)}${d.date===td?' t':''}" title="${esc(t(d.state))}">${+d.date.slice(8)}</div>`).join('');
 }
-const tick=()=>load().catch(e=>e&&say(e.message));
+async function load(){
+ me=await api('/api/me');
+ if(me.role==='admin')return location.replace('/');
+ $('#who').textContent=nm();$('#sub').textContent=me.username;
+ $('#av').textContent=(nm()[0]||'?').toUpperCase();
+ if(me.mustChangePassword){setLocked(true);return}
+ if(locked)setLocked(false);
+ if(me.employeeId&&!load.ph){load.ph=1;const im=new Image();im.alt='';im.onload=()=>{$('#av').textContent='';$('#av').appendChild(im)};im.src='/api/v2/employees/'+me.employeeId+'/photo'}
+ const [sum,att,lv,cal]=await Promise.all([api('/api/v2/me/summary'),api('/api/attendance'),api('/api/leaves'),api('/api/calendar')]);
+ const a=att[0]||{};
+ $('#state').textContent=t(a.state||'Pending');$('#tin').textContent=(a.check_in||'—').slice(0,5);$('#tout').textContent=(a.check_out||'—').slice(0,5);
+ $('#dayoff').textContent=a.dayOff?t('dayoff')+(a.dayOff.name?(lang==='km'?a.dayOff.name.kh:a.dayOff.name.en)||'':''):'';
+ drawMonth(sum.month);
+ const today=ymd(new Date());
+ const up=cal.filter(e=>e.date>=today).sort((x,y)=>x.date.localeCompare(y.date)||String(x.time).localeCompare(String(y.time))).slice(0,6);
+ $('#events').innerHTML=up.map(e=>`<div class="row"><span>${esc(e.date)}${e.time?' '+esc(String(e.time).slice(0,5)):''} · ${esc(lang==='km'?e.title_kh||e.title_en:e.title_en)}</span><span class="m">${esc(t(e.type))}</span></div>`).join('')||`<p class="m">${t('none')}</p>`;
+ $('#list').innerHTML=lv.map(l=>`<div class="row"><span>${esc(t(l.leave_type))} · ${esc(l.start_date)} → ${esc(l.end_date)}</span><span><b>${esc(t(l.status==='Pending'?'PendingS':l.status))}</b>${l.status==='Pending'?` <button class="s" data-c="${+l.id}">${t('cancel')}</button>`:''}</span></div>`).join('')||`<p class="m">${t('none')}</p>`;
+}
+const tick=()=>load().catch(e=>{if(e&&e.code==='MUST_CHANGE_PASSWORD')setLocked(true);else if(e)say(e.message,true)});
 $('#lang').onclick=()=>{lang=lang==='en'?'km':'en';localStorage.setItem('st_lang',lang);lab();tick()};
+$('#theme').onclick=()=>{theme=theme==='dark'?'light':'dark';localStorage.setItem('st_theme',theme);applyTheme()};
 $('#out').onclick=()=>api('/api/logout','POST').then(()=>location.replace('/login.html'));
-$('#send').onclick=()=>api('/api/leaves','POST',{leave_type:$('#lt').value,start_date:$('#la').value,end_date:$('#lb').value,reason:$('#lr').value}).then(()=>{say('✓');$('#lr').value='';tick()}).catch(e=>say(e.message));
-$('#pwb').onclick=()=>api('/api/me/password','POST',{current:$('#p0').value,password:$('#p1').value}).then(()=>{say('✓');$('#p0').value=$('#p1').value=''}).catch(e=>say(e.message));
-lab();tick();setInterval(()=>document.hidden||tick(),10000);
+$('#send').onclick=async()=>{const b=$('#send');b.disabled=true;try{await api('/api/leaves','POST',{leave_type:$('#lt').value,start_date:$('#la').value,end_date:$('#lb').value,reason:$('#lr').value});say(t('sent'));$('#lr').value='';await tick()}catch(e){e&&say(e.message,true)}b.disabled=false};
+$('#list').onclick=async e=>{const b=e.target.closest('[data-c]');if(!b||!confirm(t('ask')))return;try{await api('/api/leaves/'+b.dataset.c,'DELETE');say(t('cancelled'));tick()}catch(x){x&&say(x.message,true)}};
+$('#pwb').onclick=async()=>{const b=$('#pwb');b.disabled=true;try{await api('/api/me/password','POST',{current:$('#p0').value,password:$('#p1').value});say(t('pwdone'));$('#p0').value=$('#p1').value='';await tick()}catch(e){e&&say(e.message,true)}b.disabled=false};
+const d0=ymd(new Date());$('#la').value=$('#lb').value=d0;$('#la').min=$('#lb').min=d0;
+applyTheme();lab();tick();setInterval(()=>document.hidden||locked||tick(),30000);
 </script></body></html>

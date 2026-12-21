@@ -1,8 +1,16 @@
 // Security: headers, CSRF, ចាក់សោ account ក្រោយ login ខុស ៥ ដង (ដាក់ក្បែរ server.js)
 module.exports = (app, db) => {
+  const production = process.env.NODE_ENV === 'production';
   app.disable('x-powered-by');
   app.use((req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'same-origin',
+      // ទីតាំងប្រើបានតែលើគេហទំព័ររបស់យើង (ចាំបាច់សម្រាប់ check-in) កាមេរ៉ា/មីក្រូផូនបិទ
+      'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
+    });
+    if (production) res.set('Strict-Transport-Security', 'max-age=15552000'); // ប្រើ HTTPS ជានិច្ច
     if (/\.backup\.html$/i.test(req.path)) return res.status(404).end();
     const origin = req.get('origin');
     if (origin && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin.split('//')[1] !== req.get('host'))
@@ -21,10 +29,13 @@ module.exports = (app, db) => {
       }
       const [[u]] = await db.query('SELECT id, status FROM users WHERE username=?', [String(req.body?.username || '').trim()]);
       if (!u) return next();
+      // login ខុសក្នុង ១៥ នាទីចុងក្រោយ? (ប្រើទាំងសម្រាប់ដោះសោ និងសម្រាប់ចាប់ផ្តើមរាប់ពី ០ ឡើងវិញ)
+      const [[last]] = await db.query("SELECT COUNT(*) AS n FROM login_logs WHERE user_id=? AND action='failed' AND created_at > NOW() - INTERVAL 15 MINUTE", [u.id]);
       if (u.status === 'locked') { // ដោះសោដោយស្វ័យប្រវត្តិក្រោយ ១៥ នាទី
-        const [[last]] = await db.query("SELECT COUNT(*) AS n FROM login_logs WHERE user_id=? AND action='failed' AND created_at > NOW() - INTERVAL 15 MINUTE", [u.id]);
         if (last.n) return res.status(423).json({ error: 'Account locked. Try again in 15 minutes.' });
         await db.query("UPDATE users SET status='active', failed_attempts=0 WHERE id=?", [u.id]);
+      } else if (!last.n) { // ការព្យាយាមខុសចាស់ៗ (ច្រើនថ្ងៃមុន) មិនត្រូវបូកបន្ថែមទេ
+        await db.query('UPDATE users SET failed_attempts=0 WHERE id=? AND failed_attempts>0', [u.id]);
       }
       res.on('finish', () => {
         const ok = res.statusCode === 200;

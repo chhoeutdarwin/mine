@@ -1,27 +1,80 @@
-// ច្បាប់វត្តមានតែមួយកន្លែង (ម៉ោងយឺត + ថ្ងៃឈប់សម្រាក) ប្រើដូចគ្នាទាំង Dashboard, Report, Profile
-//
-// ម៉ោងយឺត:
-//   - LATE_AFTER (.env) គឺសម្រាប់វេនស្តង់ដារ 08:00 (ឧ. 08:15 => អនុគ្រោះ ១៥ នាទី)
-//   - បុគ្គលិកម្នាក់ៗប្រើ work_schedule របស់ខ្លួន: "09:00-18:00" => យឺតក្រោយ 09:15
-//   - "Shift" ឬទម្រង់ផ្សេង => ប្រើ LATE_AFTER ផ្ទាល់
-// ថ្ងៃឈប់សម្រាក: ថ្ងៃសៅរ៍/អាទិត្យ និងថ្ងៃដែលមានក្នុង calendar_events (type = 'holiday')
-module.exports = function makeRules(LATE_AFTER) {
-  if (!/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(LATE_AFTER)) throw new Error('LATE_AFTER must be HH:MM:SS');
-  const [h, m, s] = LATE_AFTER.split(':').map(Number);
-  const GRACE_SEC = Math.max(0, h * 3600 + m * 60 + s - 8 * 3600);
+'use strict';
+// ច្បាប់ធុរកិច្ចសុទ្ធ (មិនប៉ះ database) ដូច្នេះអាចតេស្តបានងាយ។
+// Business rules in plain JavaScript (no database): late time, working days, daily state.
 
-  // SQL: ម៉ោង "យឺតក្រោយ" របស់បុគ្គលិក (e = alias នៃតារាង employees)
-  const lateSql = e =>
-    `IF(${e}.work_schedule REGEXP '^[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]$', ` +
-    `ADDTIME(CONCAT(LEFT(${e}.work_schedule, 5), ':00'), SEC_TO_TIME(${GRACE_SEC})), TIME('${LATE_AFTER}'))`;
+const HMS = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+const SCHEDULE = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const SCHEDULES = ['08:00-17:00', '09:00-18:00', 'Shift'];
 
-  // SQL: ថ្ងៃនោះជាថ្ងៃឈប់សម្រាកឬទេ (d = កន្សោមកាលបរិច្ឆេទ ឧ. CURDATE() ឬ a.work_date)
-  const offDaySql = d =>
-    `(DAYOFWEEK(${d}) IN (1, 7) OR EXISTS (SELECT 1 FROM calendar_events c WHERE c.event_date = ${d} AND c.type = 'holiday'))`;
+const toSec = hms => { const [h, m, s = 0] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
+const fromSec = n => {
+  n = Math.max(0, Math.min(86399, n));
+  return [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60].map(x => String(x).padStart(2, '0')).join(':');
+};
 
-  // SQL: កំណត់ត្រាវត្តមាន a (របស់បុគ្គលិក e) ជា "យឺត" ដែរឬទេ (ថ្ងៃឈប់សម្រាកមិនរាប់ថាយឺត)
-  const isLateSql = (a, e) =>
-    `(${a}.check_in IS NOT NULL AND ${a}.check_in > ${lateSql(e)} AND NOT ${offDaySql(a + '.work_date')})`;
+// LATE_AFTER ក្នុង .env: "08:15" ឬ "08:15:00"។ ខុសទម្រង់ => 08:15:00
+function parseLateAfter(v) {
+  const s = String(v || '08:15').trim();
+  return HMS.test(s) ? (s.length === 5 ? s + ':00' : s) : '08:15:00';
+}
 
-  return { GRACE_SEC, lateSql, offDaySql, isLateSql };
+// WORK_DAYS ក្នុង .env: "1,2,3,4,5" (0 = អាទិត្យ, 6 = សៅរ៍)។ ខុសទម្រង់ => ច័ន្ទ-សុក្រ
+function parseWorkDays(v) {
+  const list = String(v ?? '1,2,3,4,5').split(',').map(s => s.trim()).filter(Boolean).map(Number);
+  const ok = list.length > 0 && list.every(n => Number.isInteger(n) && n >= 0 && n <= 6);
+  return new Set(ok ? list : [1, 2, 3, 4, 5]);
+}
+
+const validDate = s => typeof s === 'string' && DATE.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+const validMonth = s => typeof s === 'string' && MONTH.test(s);
+const weekday = s => new Date(s + 'T00:00:00Z').getUTCDay();
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const lastDayOfMonth = m => { // "2026-12" => "2026-12-31"
+  const [y, mo] = m.split('-').map(Number);
+  return m + '-' + String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0');
+};
+
+function createRules({ lateAfter = '08:15:00', workDays = new Set([1, 2, 3, 4, 5]) } = {}) {
+  // ពេលអនុគ្រោះ = LATE_AFTER ដកម៉ោង 08:00 (លំនាំដើម ១៥ នាទី)
+  const grace = Math.max(0, toSec(lateAfter) - 8 * 3600);
+
+  // ម៉ោងដែលបន្ទាប់ពីនោះ "យឺត" តាមកាលវិភាគបុគ្គលិក។ null = មិនដែលយឺត (ធ្វើការជាវេន)
+  //   08:00-17:00 => 08:15:00 (ស្មើ LATE_AFTER)    09:00-18:00 => 09:15:00    Shift => null
+  function lateThreshold(schedule) {
+    const m = SCHEDULE.exec(schedule || '');
+    if (m) return fromSec(Number(m[1]) * 3600 + Number(m[2]) * 60 + grace);
+    if (schedule === 'Shift') return null;
+    return lateAfter; // មិនទាន់កំណត់កាលវិភាគ
+  }
+
+  // checkIn = 'HH:MM:SS'។ ប្រៀបធៀបដល់វិនាទី: ស្មើ threshold = ទាន់ពេល, ក្រោយមួយវិនាទី = យឺត
+  function isLate(checkIn, schedule) {
+    const limit = lateThreshold(schedule);
+    return !!(limit && checkIn && checkIn > limit);
+  }
+
+  // ថ្ងៃឈប់? holidays = Map(date => ...)។ លទ្ធផល 'holiday' | 'weekend' | null
+  function dayOffReason(date, holidays) {
+    if (holidays && holidays.has(date)) return 'holiday';
+    return workDays.has(weekday(date)) ? null : 'weekend';
+  }
+
+  // ស្ថានភាពរបស់បុគ្គលិកម្នាក់ក្នុងមួយថ្ងៃ (លំដាប់អាទិភាព):
+  //   មាន check-in > ថ្ងៃឈប់ > ច្បាប់ដែលអនុម័ត > admin កត់ថាអវត្តមាន > ថ្ងៃកន្លងទៅគ្មានអ្វី = អវត្តមាន > មិនទាន់ចុះ
+  function stateOf({ checkIn, markedAbsent, onLeave, dayOff, past, schedule }) {
+    if (checkIn) return isLate(checkIn, schedule) ? 'Late' : 'Present';
+    if (dayOff) return 'Day Off';
+    if (onLeave) return 'On Leave';
+    if (markedAbsent) return 'Absent';
+    return past ? 'Absent' : 'Pending';
+  }
+
+  return { lateAfter, grace, workDays, lateThreshold, isLate, dayOffReason, stateOf };
+}
+
+module.exports = {
+  createRules, parseLateAfter, parseWorkDays, validDate, validMonth, weekday, addDays, lastDayOfMonth,
+  toSec, fromSec, SCHEDULES, HMS,
 };

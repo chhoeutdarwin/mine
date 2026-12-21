@@ -1,11 +1,13 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Staff Tracker redesign</title>
-
-<meta name="claude:search" content="Interactive UI design preview of a Staff Tracker HR dashboard with navy sidebar and teal accent. Four screens: dashboard with calendar, add employee form, account management, and employee profile with photo upload. Switch between Khmer and English, light and dark mode. Resembles an HR attendance admin panel.">
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1b2d">
+<title>Staff Tracker</title>
+<link rel="icon" href="/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: fixed navy sidebar + scrolling workspace; cards on a soft cool-grey ground; teal is the only accent */
@@ -399,7 +401,28 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
   .upl{flex-wrap:wrap}
 }
 @media (max-width:380px){.top-right .icon-btn.bell{display:none}}
+/* ---------- v2 additions ---------- */
+.chip.pending{background:var(--soft);color:var(--ink2);border:1px solid var(--line)}
+.chip.off{background:var(--info-soft);color:var(--info-ink)}
+.nav .count[hidden]{display:none}
+.icon-btn .dot[hidden]{display:none}
+.bottom-nav{grid-template-columns:repeat(5,1fr)!important}
+.banner{display:flex;gap:10px;align-items:center;padding:12px 16px;border-radius:var(--r);background:var(--warn-soft);color:var(--warn-ink);font-weight:600}
+.banner.info{background:var(--info-soft);color:var(--info-ink)}
+.cal-add{display:flex;gap:8px;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:12px;margin-top:4px}
+.cal-add .inp{height:34px;flex:1;min-width:110px}.cal-add select.sel{height:34px}
+.ev .mini{margin-left:auto}
+.toast.err{background:var(--danger)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.qr-box{max-width:260px;background:#fff;padding:8px;border-radius:12px;border:1px solid var(--line)}
+.qr-box svg{display:block;width:100%;height:auto}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row-flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cred{font:600 15px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;word-break:break-all}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
 </style>
+</head>
+<body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
@@ -442,19 +465,19 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="nav-label" data-i18n="navMain">Workspace</div>
     <nav class="nav" id="nav">
       <a href="#dashboard" data-go="dashboard"><svg class="ico"><use href="#i-home"/></svg><span data-i18n="nDash">Dashboard</span></a>
-      <a href="#attendance" data-go="x"><svg class="ico"><use href="#i-clock"/></svg><span data-i18n="nAtt">Attendance</span></a>
-      <a href="#leave" data-go="x"><svg class="ico"><use href="#i-cal"/></svg><span data-i18n="nLeave">Leave</span><span class="count">4</span></a>
-      <a href="#team" data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Team</span></a>
+      <a href="#attendance" data-go="attendance"><svg class="ico"><use href="#i-clock"/></svg><span data-i18n="nAtt">Attendance</span></a>
+      <a href="#leave" data-go="leave"><svg class="ico"><use href="#i-cal"/></svg><span data-i18n="nLeave">Leave</span><span class="count" hidden>0</span></a>
+      <a href="#team" data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Employees</span></a>
+      <a href="#teams" data-go="teams"><svg class="ico"><use href="#i-brief"/></svg><span data-i18n="nTeams">Teams</span></a>
       <a href="#accounts" data-go="accounts"><svg class="ico"><use href="#i-shield"/></svg><span data-i18n="nAcc">Accounts</span></a>
-      <a href="#qr" data-go="x"><svg class="ico"><use href="#i-qr"/></svg><span data-i18n="nQr">Office QR</span></a>
+      <a href="#qr" data-go="qr"><svg class="ico"><use href="#i-qr"/></svg><span data-i18n="nQr">Office QR</span></a>
       <a href="#profile" data-go="profile"><svg class="ico"><use href="#i-user"/></svg><span data-i18n="nProf">Profile</span></a>
     </nav>
     <div class="side-foot">
-      <div class="preview-note" data-i18n-html="pvNote"><b>Design preview.</b> Sample data only. Attendance, Leave and Office QR keep their current screens.</div>
       <div class="me">
         <div class="av c1">A</div>
-        <div><b data-i18n="meName">Chan Sokha</b><small data-i18n="meRole">Administrator</small></div>
-        <button class="out" data-toast="tLogout" aria-label="Log out"><svg class="ico"><use href="#i-out"/></svg></button>
+        <div><b id="meName">—</b><small data-i18n="meRole">Administrator</small></div>
+        <button class="out" id="logoutBtn" aria-label="Log out"><svg class="ico"><use href="#i-out"/></svg></button>
       </div>
     </div>
   </aside>
@@ -468,7 +491,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
         <label class="search top"><svg class="ico sm"><use href="#i-search"/></svg><input id="gSearch" data-ph="phSearchAll" placeholder="Quick search…"><kbd>Ctrl K</kbd></label>
         <div class="lang" role="group" aria-label="Language"><button data-lang="km" class="">ខ្មែរ</button><button data-lang="en" class="on">EN</button></div>
         <button class="icon-btn" id="themeBtn" aria-label="Theme"><svg class="ico"><use href="#i-moon"/></svg></button>
-        <button class="icon-btn bell" data-toast="tNoNotif" aria-label="Notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="dot"></span></button>
+        <button class="icon-btn bell" id="bellBtn" aria-label="Notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="dot" hidden></span></button>
       </div>
     </header>
 
@@ -477,18 +500,18 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 <!-- ================= DASHBOARD ================= -->
 <section class="view on" id="v-dashboard">
   <div class="page-head">
-    <div><h2 id="greet">Good afternoon, Sokha</h2><p id="todayLine"></p></div>
+    <div><h2 id="greet">&nbsp;</h2><p id="todayLine"></p></div>
     <div class="actions">
-      <button class="btn ghost" data-toast="tExport"><svg class="ico sm"><use href="#i-dl"/></svg><span data-i18n="exportRep">Export report</span></button>
-      <button class="btn" data-toast="tManual"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="manualIn">Manual check-in</span></button>
+      <button class="btn ghost" id="btnExportDay"><svg class="ico sm"><use href="#i-dl"/></svg><span data-i18n="exportRep">Export report</span></button>
+      <button class="btn" id="btnManual"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="manualIn">Manual check-in</span></button>
     </div>
   </div>
 
   <div class="stats">
-    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-check"/></svg></span><span data-i18n="sPresent">On time</span></div><div class="num"><b class="tnum">38</b><span class="tnum">/ 48</span></div><div class="meter"><i style="width:79%"></i></div><div class="foot" data-i18n="sPresentF">79% of the team checked in on time</div></div>
-    <div class="card stat"><div class="top"><span class="ic w"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="sLate">Late</span></div><div class="num"><b class="tnum">5</b><span data-i18n="sLateU">after 08:15</span></div><div class="meter w"><i style="width:10%"></i></div><div class="foot" data-i18n="sLateF">2 fewer than yesterday</div></div>
-    <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-cal"/></svg></span><span data-i18n="sLeave">On leave</span></div><div class="num"><b class="tnum">3</b><span data-i18n="sLeaveU">approved</span></div><div class="meter i"><i style="width:6%"></i></div><div class="foot" data-i18n="sLeaveF">4 requests waiting for approval</div></div>
-    <div class="card stat"><div class="top"><span class="ic d"><svg class="ico"><use href="#i-alert"/></svg></span><span data-i18n="sAbsent">Not checked in</span></div><div class="num"><b class="tnum">2</b><span data-i18n="sAbsentU">employees</span></div><div class="meter d"><i style="width:4%"></i></div><div class="foot" data-i18n="sAbsentF">Reminder sent at 09:30</div></div>
+    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-check"/></svg></span><span data-i18n="sPresent">On time</span></div><div class="num"><b class="tnum">0</b><span class="tnum">/ 0</span></div><div class="meter"><i style="width:0%"></i></div><div class="foot" data-i18n="sPresentF"></div></div>
+    <div class="card stat"><div class="top"><span class="ic w"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="sLate">Late</span></div><div class="num"><b class="tnum">0</b><span data-i18n="sLateU"></span></div><div class="meter w"><i style="width:0%"></i></div><div class="foot" data-i18n="sLateF"></div></div>
+    <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-cal"/></svg></span><span data-i18n="sLeave">On leave</span></div><div class="num"><b class="tnum">0</b><span data-i18n="sLeaveU">approved</span></div><div class="meter i"><i style="width:0%"></i></div><div class="foot" data-i18n="sLeaveF"></div></div>
+    <div class="card stat"><div class="top"><span class="ic d"><svg class="ico"><use href="#i-alert"/></svg></span><span data-i18n="sAbsent">Not checked in</span></div><div class="num"><b class="tnum">0</b><span data-i18n="sAbsentU">employees</span></div><div class="meter d"><i style="width:0%"></i></div><div class="foot" data-i18n="sAbsentF"></div></div>
   </div>
 
   <div class="dash">
@@ -510,7 +533,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
         <div class="agenda" id="agenda"></div>
       </div>
       <div class="card">
-        <div class="card-h"><h2 data-i18n="pending">Pending leave requests</h2><span class="chip late grow">4</span></div>
+        <div class="card-h"><h2 data-i18n="pending">Pending leave requests</h2><span class="chip late grow" id="pendChip">0</span></div>
         <div class="list" style="margin-top:12px" id="leaveList"></div>
       </div>
     </div>
@@ -520,9 +543,9 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 <!-- ================= TEAM ================= -->
 <section class="view" id="v-team">
   <div class="page-head">
-    <div><h2 data-i18n="teamH">Employees</h2><p data-i18n="teamP">48 employees across 6 departments</p></div>
+    <div><h2 data-i18n="teamH">Employees</h2><p id="teamSub"></p></div>
     <div class="actions">
-      <button class="btn ghost" data-toast="tExport"><svg class="ico sm"><use href="#i-dl"/></svg><span data-i18n="exportCsv">Export CSV</span></button>
+      <button class="btn ghost" id="btnExportEmp"><svg class="ico sm"><use href="#i-dl"/></svg><span data-i18n="exportCsv">Export CSV</span></button>
       <button class="btn" data-go="add"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="addEmp">Add employee</span></button>
     </div>
   </div>
@@ -533,14 +556,15 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <div class="seg" id="empSeg"><button class="on" data-f="all" data-i18n="fAll">All</button><button data-f="ok" data-i18n="fActive">Active</button><button data-f="leave" data-i18n="fLeave">On leave</button></div>
     </div>
     <div class="tbl-wrap"><table><thead><tr><th data-i18n="thEmp">Employee</th><th data-i18n="thId">ID</th><th data-i18n="thPos">Position</th><th data-i18n="thDept">Department</th><th data-i18n="thPhone">Phone</th><th data-i18n="thJoined">Joined</th><th data-i18n="thStatus">Status</th><th class="r"></th></tr></thead><tbody id="empRows"></tbody></table></div>
-    <div class="tbl-foot"><span id="empCount"></span><div class="pg"><button aria-label="Previous"><svg class="ico sm"><use href="#i-l"/></svg></button><button class="on">1</button><button>2</button><button>3</button><button aria-label="Next"><svg class="ico sm"><use href="#i-r"/></svg></button></div></div>
+    <div class="tbl-foot"><span id="empCount"></span></div>
   </div>
+  <div id="formerBox"></div>
 </section>
 
 <!-- ================= ADD EMPLOYEE ================= -->
 <section class="view" id="v-add">
   <div class="page-head">
-    <div><button class="btn text sm" data-go="team" style="margin-left:-8px;margin-bottom:4px"><svg class="ico sm"><use href="#i-l"/></svg><span data-i18n="backTeam">Back to employees</span></button><h2 data-i18n="addH">Add employee</h2><p data-i18n="addP">Register a new employee. Fields marked * are required.</p></div>
+    <div><button class="btn text sm" data-go="team" style="margin-left:-8px;margin-bottom:4px"><svg class="ico sm"><use href="#i-l"/></svg><span data-i18n="backTeam">Back to employees</span></button><h2 id="addTitle" data-i18n="addH">Add employee</h2><p id="addSub" data-i18n="addP">Register a new employee. Fields marked * are required.</p></div>
   </div>
   <div class="form-grid">
     <div class="col">
@@ -564,8 +588,8 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <div class="card sec">
         <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-brief"/></svg></span><div><h3 data-i18n="secWork">Employment</h3><small data-i18n="secWorkS">Role, department and working schedule</small></div></div>
         <div class="fields">
-          <div class="fld"><label for="f-id" data-i18n="lId">Employee ID</label><input class="inp" id="f-id" value="ST-0001" readonly><span class="help" data-i18n="idHelp">Generated automatically</span></div>
-          <div class="fld"><label for="f-join"><span data-i18n="lJoin">Join date</span><em>*</em></label><input class="inp" id="f-join" type="date" value="2026-12-21"></div>
+          <div class="fld"><label for="f-id" data-i18n="lId">Employee ID</label><input class="inp" id="f-id" value="—" readonly><span class="help" data-i18n="idHelp">Generated automatically</span></div>
+          <div class="fld"><label for="f-join"><span data-i18n="lJoin">Join date</span><em>*</em></label><input class="inp" id="f-join" type="date"></div>
           <div class="fld"><label for="f-pos"><span data-i18n="lPos">Position</span><em>*</em></label><input class="inp" id="f-pos" data-ph="phPos" placeholder="e.g. Accountant"></div>
           <div class="fld"><label for="f-dept"><span data-i18n="lDept">Department</span><em>*</em></label><select class="sel inp" id="f-dept"></select></div>
           <div class="fld"><label for="f-mgr" data-i18n="lMgr">Reports to</label><select class="sel inp" id="f-mgr"><option>—</option></select></div>
@@ -581,13 +605,13 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
           <div class="fld"><label for="f-ep" data-i18n="lEcPhone">Contact phone</label><input class="inp" id="f-ep" placeholder="012 345 678"></div>
         </div>
       </div>
-      <div class="card sec">
+      <div class="card sec" id="accCard">
         <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-key"/></svg></span><div><h3 data-i18n="secAcc">Login account</h3><small data-i18n="secAccS">Optional. Can be created later in Accounts.</small></div></div>
         <div class="switch"><div><b data-i18n="mkAcc">Create a login for this employee</b><small data-i18n="mkAccS">They can check in with the office QR and request leave.</small></div><label class="tog"><input type="checkbox" id="mkAcc" checked><span></span></label></div>
         <div class="fields" id="accFields">
           <div class="fld"><label for="f-user" data-i18n="lUser">Username</label><input class="inp" id="f-user" placeholder="sokha.chan"></div>
           <div class="fld"><label for="f-role" data-i18n="lRole">Role</label><select class="sel inp" id="f-role"><option data-i18n="roleEmp">Employee</option><option data-i18n="roleAdm">Administrator</option></select></div>
-          <div class="fld full"><label for="f-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="f-pw" value="Staff#2026" readonly><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
+          <div class="fld full"><label for="f-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="f-pw" readonly><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
         </div>
       </div>
       <div class="formbar"><span class="note" data-i18n="draftNote">Nothing is saved until you press Save employee.</span><div class="sp"><button class="btn ghost" data-go="team" data-i18n="cancel">Cancel</button><button class="btn" id="saveEmp"><svg class="ico sm"><use href="#i-check"/></svg><span data-i18n="saveEmp">Save employee</span></button></div></div>
@@ -596,7 +620,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <div class="card">
         <div class="card-h"><h2 data-i18n="idPrev">Employee card preview</h2></div>
         <div class="idc"><div class="av c1" id="pvAv">?</div><b id="pvEn">New employee</b><span class="kh" id="pvKh">បុគ្គលិកថ្មី</span><span class="chip ok" style="margin-top:6px" data-i18n="active">Active</span>
-          <dl><div><dt data-i18n="thId">ID</dt><dd id="pvId">ST-0001</dd></div><div><dt data-i18n="thPos">Position</dt><dd id="pvPos">—</dd></div><div><dt data-i18n="thDept">Department</dt><dd id="pvDept">—</dd></div><div><dt data-i18n="lJoin">Join date</dt><dd id="pvJoin">21 Dec 2026</dd></div></dl></div>
+          <dl><div><dt data-i18n="thId">ID</dt><dd id="pvId">—</dd></div><div><dt data-i18n="thPos">Position</dt><dd id="pvPos">—</dd></div><div><dt data-i18n="thDept">Department</dt><dd id="pvDept">—</dd></div><div><dt data-i18n="lJoin">Join date</dt><dd id="pvJoin">—</dd></div></dl></div>
       </div>
       <div class="card">
         <div class="card-h"><h2 data-i18n="ready">Ready to save</h2><span class="hint grow" id="readyCt">0 / 5</span></div>
@@ -613,10 +637,10 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="actions"><button class="btn" data-open="m-account"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="createAcc">Create account</span></button></div>
   </div>
   <div class="mini-stats">
-    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-shield"/></svg></span><span data-i18n="aTotal">Total accounts</span></div><div class="num"><b class="tnum">41</b></div><div class="foot" data-i18n="aTotalF">7 employees have no login yet</div></div>
-    <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-key"/></svg></span><span data-i18n="aAdm">Administrators</span></div><div class="num"><b class="tnum">3</b></div><div class="foot" data-i18n="aAdmF">HR, Finance and Operations</div></div>
-    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="aActive">Active this week</span></div><div class="num"><b class="tnum">36</b><span class="tnum">/ 41</span></div><div class="foot" data-i18n="aActiveF">Signed in at least once in 7 days</div></div>
-    <div class="card stat"><div class="top"><span class="ic d"><svg class="ico"><use href="#i-lock"/></svg></span><span data-i18n="aLocked">Locked</span></div><div class="num"><b class="tnum">1</b></div><div class="foot" data-i18n="aLockedF">Too many failed attempts</div></div>
+    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-shield"/></svg></span><span data-i18n="aTotal">Total accounts</span></div><div class="num"><b class="tnum">0</b></div><div class="foot" data-i18n="aTotalF"></div></div>
+    <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-key"/></svg></span><span data-i18n="aAdm">Administrators</span></div><div class="num"><b class="tnum">0</b></div><div class="foot" data-i18n="aAdmF"></div></div>
+    <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-clock"/></svg></span><span data-i18n="aActive">Active this week</span></div><div class="num"><b class="tnum">0</b><span class="tnum">/ 0</span></div><div class="foot" data-i18n="aActiveF"></div></div>
+    <div class="card stat"><div class="top"><span class="ic d"><svg class="ico"><use href="#i-lock"/></svg></span><span data-i18n="aLocked">Locked</span></div><div class="num"><b class="tnum">0</b></div><div class="foot" data-i18n="aLockedF"></div></div>
   </div>
   <div class="acc-grid">
     <div class="card">
@@ -630,7 +654,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="col">
       <div class="card"><div class="card-h"><h2 data-i18n="recent">Recent sign-in activity</h2></div><div style="margin-top:12px" id="activity"></div></div>
       <div class="card"><div class="card-h"><h2 data-i18n="policy">Password policy</h2></div><div class="policy">
-        <div><span data-i18n="pMin">Minimum length</span><b>10</b></div><div><span data-i18n="pMix">Letters and numbers</span><b data-i18n="required">Required</b></div><div><span data-i18n="pLock">Lock after</span><b data-i18n="pLockV">5 failed attempts</b></div><div><span data-i18n="pExp">Password expires</span><b data-i18n="pExpV">every 90 days</b></div></div></div>
+        <div><span data-i18n="pMin">Minimum length</span><b>8</b></div><div><span data-i18n="pMix">Maximum length</span><b>72</b></div><div><span data-i18n="pLock">Lock after</span><b data-i18n="pLockV">5 failed attempts</b></div></div></div>
     </div>
   </div>
 </section>
@@ -641,7 +665,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div class="cover"></div>
     <div class="ph">
       <div class="avwrap"><div class="av c1" id="profAv">A</div><button class="camera" data-open="m-photo" data-target="profile" aria-label="Change photo"><svg class="ico sm"><use href="#i-cam"/></svg></button></div>
-      <div class="who"><h2 id="profName">Prime</h2><p id="profSub">HR Manager · ST-0001</p><div class="meta"><span class="chip role" data-i18n="roleAdm">Administrator</span><span class="chip ok" data-i18n="active">Active</span><span class="chip plain"><svg class="ico sm"><use href="#i-pin"/></svg><span data-i18n="office">Phnom Penh HQ</span></span></div></div>
+      <div class="who"><h2 id="profName">—</h2><p id="profSub"></p><div class="meta"><span class="chip role" data-i18n="roleAdm">Administrator</span><span class="chip ok" data-i18n="active">Active</span></div></div>
       <div class="actions"><button class="btn ghost" id="editBtn"><svg class="ico sm"><use href="#i-edit"/></svg><span data-i18n="editProf">Edit profile</span></button></div>
     </div>
     <div class="tabs" id="profTabs"><button class="on" data-pane="p-info" data-i18n="tabInfo">Personal info</button><button data-pane="p-work" data-i18n="tabWork">Employment</button><button data-pane="p-sec" data-i18n="tabSec">Security</button></div>
@@ -656,7 +680,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
           <div class="fld"><label for="p-mail" data-i18n="lMail">Email</label><input class="inp pf" id="p-mail" readonly></div>
           <div class="fld"><label for="p-phone" data-i18n="lPhone">Phone number</label><input class="inp pf" id="p-phone" readonly></div>
           <div class="fld"><label for="p-dob" data-i18n="lDob">Date of birth</label><input class="inp pf" id="p-dob" type="date" readonly></div>
-          <div class="fld"><label for="p-nid" data-i18n="lNid">National ID number</label><input class="inp" id="p-nid" readonly></div>
+          <div class="fld"><label for="p-nid" data-i18n="lNid">National ID number</label><input class="inp pf" id="p-nid" readonly></div>
           <div class="fld full"><label for="p-addr" data-i18n="lAddr">Home address</label><textarea class="inp pf" id="p-addr" readonly></textarea></div>
         </div>
         <div class="formbar" id="editBar" hidden style="margin:0 20px 20px;box-shadow:none"><span class="note" data-i18n="editNote">Position and employee ID can only be changed by an administrator.</span><div class="sp"><button class="btn ghost" id="editCancel" data-i18n="cancel">Cancel</button><button class="btn" id="editSave"><svg class="ico sm"><use href="#i-check"/></svg><span data-i18n="saveCh">Save changes</span></button></div></div>
@@ -671,7 +695,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
         </dl>
       </div>
       <div class="card pane" id="p-sec">
-        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-lock"/></svg></span><div><h3 data-i18n="chPw">Change password</h3><small data-i18n="pwLast">Last changed 42 days ago</small></div></div>
+        <div class="sec-h"><span class="ic"><svg class="ico sm"><use href="#i-lock"/></svg></span><div><h3 data-i18n="chPw">Change password</h3><small id="pwBanner"></small></div></div>
         <div class="fields">
           <div class="fld full"><label for="s-cur" data-i18n="curPw">Current password</label><input class="inp" id="s-cur" type="password"></div>
           <div class="fld"><label for="s-new" data-i18n="newPw">New password</label><input class="inp" id="s-new" type="password" placeholder="••••••••••"></div>
@@ -704,13 +728,19 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
   </div>
 </section>
 
+<section class="view" id="v-attendance"></section>
+<section class="view" id="v-leave"></section>
+<section class="view" id="v-qr"></section>
+<section class="view" id="v-teams"></section>
+
     </div>
   </main>
 </div>
 
 <nav class="bottom-nav" id="bnav">
   <button data-go="dashboard"><svg class="ico"><use href="#i-home"/></svg><span data-i18n="nDash">Dashboard</span></button>
-  <button data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Team</span></button>
+  <button data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Employees</span></button>
+  <button data-go="teams"><svg class="ico"><use href="#i-brief"/></svg><span data-i18n="nTeams">Teams</span></button>
   <button data-go="accounts"><svg class="ico"><use href="#i-shield"/></svg><span data-i18n="nAcc">Accounts</span></button>
   <button data-go="profile"><svg class="ico"><use href="#i-user"/></svg><span data-i18n="nProf">Profile</span></button>
 </nav>
@@ -735,486 +765,34 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 <div class="scrim" id="m-account" role="dialog" aria-modal="true" aria-labelledby="ma-t"><div class="modal wide">
   <div class="modal-h"><div><h3 id="ma-t" data-i18n="createAcc">Create account</h3><p data-i18n="maP">Give an employee access to Staff Tracker.</p></div><button class="mini" data-close aria-label="Close"><svg class="ico sm"><use href="#i-x"/></svg></button></div>
   <div class="modal-b">
-    <div class="fld"><label for="a-emp" data-i18n="chooseEmp">Employee</label><select class="sel inp" id="a-emp"><option>Heng Bora · Driver</option><option>Pov Sovannary · Cashier</option><option>Yoeun Rathana · Warehouse</option></select></div>
+    <div class="fld"><label for="a-emp" data-i18n="chooseEmp">Employee</label><select class="sel inp" id="a-emp"></select></div>
     <div class="fields" style="padding:0">
-      <div class="fld"><label for="a-user" data-i18n="lUser">Username</label><input class="inp" id="a-user" value="bora.heng"></div>
+      <div class="fld"><label for="a-user" data-i18n="lUser">Username</label><input class="inp" id="a-user" autocomplete="off"></div>
       <div class="fld"><label for="a-role" data-i18n="lRole">Role</label><select class="sel inp" id="a-role"><option data-i18n="roleEmp">Employee</option><option data-i18n="roleAdm">Administrator</option></select></div>
-      <div class="fld full"><label for="a-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="a-pw" value="Staff#2026-bora"><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
+      <div class="fld full"><label for="a-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="a-pw" autocomplete="off" spellcheck="false"><span class="help" data-i18n="tmpHelp">The employee must change it at first sign-in.</span></div>
     </div>
   </div>
   <div class="modal-f"><button class="btn ghost" data-close data-i18n="cancel">Cancel</button><button class="btn" id="accOk" data-i18n="createAcc">Create account</button></div>
 </div></div>
 
+<!-- reset password modal -->
+<div class="scrim" id="m-reset" role="dialog" aria-modal="true" aria-labelledby="mr-t"><div class="modal">
+  <div class="modal-h"><div><h3 id="mr-t" data-i18n="resetT">Reset password</h3><p id="mr-who"></p></div><button class="mini" data-close aria-label="Close"><svg class="ico sm"><use href="#i-x"/></svg></button></div>
+  <div class="modal-b"><div class="fld"><label for="r-pw" data-i18n="lTmpPw">Temporary password</label><input class="inp" id="r-pw" autocomplete="off" spellcheck="false"><span class="help" data-i18n="resetP"></span></div></div>
+  <div class="modal-f"><button class="btn ghost" data-close data-i18n="cancel">Cancel</button><button class="btn" id="resetOk" data-i18n="resetOk">Reset</button></div>
+</div></div>
+
+<!-- credentials modal (shown once) -->
+<div class="scrim" id="m-cred" role="dialog" aria-modal="true" aria-labelledby="mc-t"><div class="modal">
+  <div class="modal-h"><div><h3 id="mc-t" data-i18n="credT">Login is ready</h3><p data-i18n="credTxt"></p></div><button class="mini" data-close aria-label="Close"><svg class="ico sm"><use href="#i-x"/></svg></button></div>
+  <div class="modal-b"><div class="cred" id="credBox"></div></div>
+  <div class="modal-f"><button class="btn ghost" data-close data-i18n="cancel">Cancel</button><button class="btn" id="credCopy" data-i18n="copy">Copy</button></div>
+</div></div>
+
+<div class="scrim" id="m-emp" role="dialog" aria-modal="true"><div class="modal wide"></div></div>
+<style id="photoCss"></style>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<script>
-"use strict";
-/* ---------------- text: English / ខ្មែរ ---------------- */
-const T={en:{
-brandSub:'Attendance & HR',navMain:'Workspace',nDash:'Dashboard',nAtt:'Attendance',nLeave:'Leave',nTeam:'Team',nAcc:'Accounts',nQr:'Office QR',nProf:'Profile',
-pvNote:'<b>Design preview.</b> Sample data only. Attendance, Leave and Office QR are not part of this preview.',meName:'Admin',meRole:'Administrator',
-tLogout:'Log out is disabled in the preview',tNoNotif:'You have no new notifications',tExport:'Export is disabled in the preview',tManual:'Manual check-in is not part of this preview',tNA:'This screen is not part of the preview',
-phSearchAll:'Quick search…',
-t_dashboard:'Dashboard',t_team:'Employees',t_add:'Add employee',t_accounts:'Accounts',t_profile:'My profile',
-s_dashboard:'Overview of today',s_team:'Directory and registration',s_add:'New registration',s_accounts:'Sign-in access and roles',s_profile:'Your details and security',
-greetM:'Good morning',greetA:'Good afternoon',greetE:'Good evening',exportRep:'Export report',manualIn:'Manual check-in',
-sPresent:'On time',sPresentF:'',sLate:'Late',sLateU:'after 08:15',sLateF:'',sLeave:'On leave',sLeaveU:'approved',sLeaveF:'',sAbsent:'Not checked in',sAbsentU:'employees',sAbsentF:'',
-last7:'Last 7 working days',lgOn:'On time',lgLate:'Late',todayIn:"Today's check-ins",viewAll:'View all',thEmp:'Employee',thDept:'Department',thIn:'Check-in',thOut:'Check-out',thStatus:'Status',
-today:'Today',kEvent:'Event',kLeave:'Leave',kHol:'Public holiday',pending:'Pending leave requests',noEv:'Nothing scheduled this day',live:'{n} checked in so far',noCheckin:'No one has checked in yet today',
-teamH:'Employees',teamP:'',exportCsv:'Export CSV',addEmp:'Add employee',phSearchEmp:'Search by name, ID or position',fAll:'All',fActive:'Active',fLeave:'On leave',allDepts:'All departments',
-thId:'ID',thPos:'Position',thPhone:'Phone',thJoined:'Joined',showing:'Showing {n} employees',
-backTeam:'Back to employees',addH:'Add employee',addP:'Register a new employee. Fields marked * are required.',secPhoto:'Profile photo',secPhotoS:'JPG or PNG, up to 2 MB',upload:'Upload photo',photoHelp:'A square photo of the face works best.',
-secPers:'Personal information',secPersS:'Name as it appears on the national ID',lKh:'Name in Khmer',lEn:'Name in Latin',phKh:'e.g. ចាន់ សុខា',phEn:'e.g. Chan Sokha',lGender:'Gender',gM:'Male',gF:'Female',lDob:'Date of birth',lNid:'National ID number',lPhone:'Phone number',lMail:'Email',lAddr:'Home address',phAddr:'House, street, sangkat, khan, province',
-secWork:'Employment',secWorkS:'Role, department and working schedule',lId:'Employee ID',idHelp:'Generated automatically',lJoin:'Join date',lPos:'Position',phPos:'e.g. Accountant',lDept:'Department',lMgr:'Reports to',lType:'Employment type',tFull:'Full-time',tPart:'Part-time',tContract:'Contract',tIntern:'Internship',lSched:'Working schedule',sShift:'Shift work',schedHelp:'On time up to 08:15:00. One second later counts as late.',
-secEmer:'Emergency contact',secEmerS:'Who to call if something happens at work',lEcName:'Contact name',lEcRel:'Relationship',rParent:'Parent',rSpouse:'Spouse',rSibling:'Sibling',rOther:'Other',lEcPhone:'Contact phone',
-secAcc:'Login account',secAccS:'Optional. Can be created later in Accounts.',mkAcc:'Create a login for this employee',mkAccS:'They can check in with the office QR and request leave.',lUser:'Username',lRole:'Role',roleEmp:'Employee',roleAdm:'Administrator',lTmpPw:'Temporary password',tmpHelp:'The employee must change it at first sign-in.',
-draftNote:'Nothing is saved until you press Save employee.',cancel:'Cancel',saveEmp:'Save employee',idPrev:'Employee card preview',active:'Active',ready:'Ready to save',newEmp:'New employee',newEmpKh:'បុគ្គលិកថ្មី',
-ck_kh:'Name in Khmer',ck_en:'Name in Latin',ck_phone:'Phone number',ck_pos:'Position',ck_dept:'Department',saved:'Employee saved (preview only, nothing was stored)',missing:'Complete the required fields first',
-accH:'Accounts',accP:'Manage who can sign in, their role and password access.',createAcc:'Create account',aTotal:'Total accounts',aTotalF:'',aAdm:'Administrators',aAdmF:'',aActive:'Active this week',aActiveF:'',aLocked:'Locked',aLockedF:'',
-phSearchAcc:'Search username or name',thUser:'User',thLinked:'Linked employee',thLast:'Last sign-in',recent:'Recent sign-in activity',policy:'Password policy',pMin:'Minimum length',pMix:'Letters and numbers',required:'Required',pLock:'Lock after',pLockV:'5 failed attempts',pExp:'Password expires',pExpV:'every 90 days',
-locked:'Locked',you:'You',unlock:'Unlock',reset:'Reset password',resetDone:'Password reset link prepared (preview only)',accMade:'Account created (preview only)',
-a_in:'{u} signed in',a_fail:'{n} failed sign-in attempts for {u}',a_pw:'{u} changed their password',a_new:'Account created for {u}',
-office:'Phnom Penh HQ',editProf:'Edit profile',tabInfo:'Personal info',tabWork:'Employment',tabSec:'Security',viewing:'Viewing. Press Edit profile to make changes.',editing:'Editing. Your changes are saved when you press Save changes.',editNote:'Position and employee ID can only be changed by an administrator.',saveCh:'Save changes',saveOk:'Profile updated (preview only)',roLocked:'Managed by administrators',dHR:'Human Resources',lLoc:'Work location',
-chPw:'Change password',pwLast:'',curPw:'Current password',newPw:'New password',conPw:'Confirm new password',pwHint:'Use at least 10 characters with letters and numbers.',updPw:'Update password',pwOk:'Password updated (preview only)',pwMis:'Passwords do not match',pwWeak:'Weak',pwFair:'Fair',pwStrong:'Strong',
-attSum:'Attendance this month',attRate:'Attendance rate',days:'days',leaveBal:'Leave balance',annual:'Annual leave',sick:'Sick leave',special:'Special leave',
-mpT:'Update profile photo',mpP:'Choose a clear, front-facing photo.',dropT:'Drag a photo here',dropOr:'or',browse:'browse files',dropH:'JPG or PNG, up to 2 MB',prevT:'Preview',prevH:'This is how your photo appears across the app.',rmPhoto:'Remove photo',savePhoto:'Save photo',photoOk:'Photo updated',photoBad:'Choose a JPG or PNG under 2 MB',
-delT:'Remove this employee?',delTxt:'{n} and all of their attendance records will be removed. This cannot be undone.',delOk:'Yes, remove',removed:'Employee removed (preview only)',
-maP:'Give an employee access to Staff Tracker.',chooseEmp:'Employee',
-st_ok:'On time',st_late:'Late',st_leave:'On leave',st_absent:'Absent',st_active:'Active',
-d0:'Human Resources',d1:'Finance',d2:'Operations',d3:'IT',d4:'Sales',d5:'Logistics',
-lvAnnual:'Annual',lvSick:'Sick',lvSpecial:'Special',approve:'Approve',reject:'Reject',lvDays:'{n} days',lvDay1:'1 day',day1:'day',lvDone:'Request updated (preview only)',
-ev_meet:'Team meeting',ev_train:'Safety training',ev_payroll:'Payroll cut-off',ev_hol1:'International New Year',ev_hol2:'Victory over Genocide Day',ev_leave:'{n} on leave',ev_review:'Quarterly review',ev_party:'Year-end dinner',
-months:['January','February','March','April','May','June','July','August','September','October','November','December'],dow:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],dowFull:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
-nm:'Showing {n} employees'
-},km:{
-brandSub:'វត្តមាន និង HR',navMain:'កន្លែងធ្វើការ',nDash:'ផ្ទាំងគ្រប់គ្រង',nAtt:'វត្តមាន',nLeave:'ច្បាប់',nTeam:'ក្រុម',nAcc:'គណនី',nQr:'QR ការិយាល័យ',nProf:'ប្រវត្តិរូប',
-pvNote:'<b>ការមើលឡើងដំបូងនៃការរចនា។</b> ទិន្នន័យគំរូប៉ុណ្ណោះ។ វត្តមាន ច្បាប់ និង QR ការិយាល័យ មិនរួមបញ្ចូលក្នុងការមើលនេះទេ។',meName:'Admin',meRole:'អ្នកគ្រប់គ្រង',
-tLogout:'ការចាកចេញត្រូវបានបិទក្នុងការមើលឡើងដំបូង',tNoNotif:'អ្នកគ្មានការជូនដំណឹងថ្មីទេ',tExport:'ការទាញយកត្រូវបានបិទក្នុងការមើលឡើងដំបូង',tManual:'ការចុះវត្តមានដោយដៃ មិនរួមបញ្ចូលក្នុងការមើលនេះទេ',tNA:'ទំព័រនេះមិនរួមបញ្ចូលក្នុងការមើលឡើងដំបូងទេ',
-phSearchAll:'ស្វែងរករហ័ស…',
-t_dashboard:'ផ្ទាំងគ្រប់គ្រង',t_team:'បុគ្គលិក',t_add:'បន្ថែមបុគ្គលិក',t_accounts:'គណនី',t_profile:'ប្រវត្តិរូបរបស់ខ្ញុំ',
-s_dashboard:'សង្ខេបថ្ងៃនេះ',s_team:'បញ្ជីឈ្មោះ និងការចុះឈ្មោះ',s_add:'ការចុះឈ្មោះថ្មី',s_accounts:'សិទ្ធិចូលប្រើ និងតួនាទី',s_profile:'ព័ត៌មាន និងសុវត្ថិភាពរបស់អ្នក',
-greetM:'អរុណសួស្តី',greetA:'ទិវាសួស្តី',greetE:'សាយណ្ហសួស្តី',exportRep:'ទាញយករបាយការណ៍',manualIn:'ចុះវត្តមានដោយដៃ',
-sPresent:'ទាន់ពេល',sPresentF:'',sLate:'យឺត',sLateU:'ក្រោយម៉ោង ០៨:១៥',sLateF:'',sLeave:'ឈប់សម្រាក',sLeaveU:'បានអនុម័ត',sLeaveF:'',sAbsent:'មិនទាន់ចុះវត្តមាន',sAbsentU:'នាក់',sAbsentF:'',
-last7:'៧ ថ្ងៃធ្វើការចុងក្រោយ',lgOn:'ទាន់ពេល',lgLate:'យឺត',todayIn:'ការចុះវត្តមានថ្ងៃនេះ',viewAll:'មើលទាំងអស់',thEmp:'បុគ្គលិក',thDept:'នាយកដ្ឋាន',thIn:'ម៉ោងចូល',thOut:'ម៉ោងចេញ',thStatus:'ស្ថានភាព',
-today:'ថ្ងៃនេះ',kEvent:'ព្រឹត្តិការណ៍',kLeave:'ច្បាប់',kHol:'ថ្ងៃឈប់សម្រាកសាធារណៈ',pending:'សំណើច្បាប់កំពុងរង់ចាំ',noEv:'គ្មានកម្មវិធីនៅថ្ងៃនេះទេ',live:'បានចុះវត្តមាន {n} នាក់ហើយ',noCheckin:'ថ្ងៃនេះមិនទាន់មាននរណាចុះវត្តមានទេ',
-teamH:'បុគ្គលិក',teamP:'',exportCsv:'ទាញយក CSV',addEmp:'បន្ថែមបុគ្គលិក',phSearchEmp:'ស្វែងរកតាមឈ្មោះ លេខសម្គាល់ ឬតួនាទី',fAll:'ទាំងអស់',fActive:'កំពុងធ្វើការ',fLeave:'ឈប់សម្រាក',allDepts:'គ្រប់នាយកដ្ឋាន',
-thId:'លេខសម្គាល់',thPos:'តួនាទី',thPhone:'ទូរស័ព្ទ',thJoined:'ចូលធ្វើការ',showing:'កំពុងបង្ហាញ {n} នាក់',
-backTeam:'ត្រឡប់ទៅបញ្ជីបុគ្គលិក',addH:'បន្ថែមបុគ្គលិក',addP:'ចុះឈ្មោះបុគ្គលិកថ្មី។ ប្រអប់ដែលមាន * ត្រូវតែបំពេញ។',secPhoto:'រូបថតប្រវត្តិរូប',secPhotoS:'JPG ឬ PNG មិនលើស ២ MB',upload:'ផ្ទុកឡើងរូបថត',photoHelp:'រូបថតរាងការ៉េ ដែលឃើញមុខច្បាស់ ល្អបំផុត។',
-secPers:'ព័ត៌មានផ្ទាល់ខ្លួន',secPersS:'ឈ្មោះដូចក្នុងអត្តសញ្ញាណប័ណ្ណ',lKh:'ឈ្មោះជាអក្សរខ្មែរ',lEn:'ឈ្មោះជាអក្សរឡាតាំង',phKh:'ឧ. ចាន់ សុខា',phEn:'ឧ. Chan Sokha',lGender:'ភេទ',gM:'ប្រុស',gF:'ស្រី',lDob:'ថ្ងៃខែឆ្នាំកំណើត',lNid:'លេខអត្តសញ្ញាណប័ណ្ណ',lPhone:'លេខទូរស័ព្ទ',lMail:'អ៊ីមែល',lAddr:'អាសយដ្ឋានផ្ទះ',phAddr:'ផ្ទះ ផ្លូវ សង្កាត់ ខណ្ឌ ខេត្ត/រាជធានី',
-secWork:'ការងារ',secWorkS:'តួនាទី នាយកដ្ឋាន និងម៉ោងធ្វើការ',lId:'លេខសម្គាល់បុគ្គលិក',idHelp:'បង្កើតដោយស្វ័យប្រវត្តិ',lJoin:'ថ្ងៃចូលធ្វើការ',lPos:'តួនាទី',phPos:'ឧ. គណនេយ្យករ',lDept:'នាយកដ្ឋាន',lMgr:'រាយការណ៍ទៅ',lType:'ប្រភេទកិច្ចសន្យា',tFull:'ពេញម៉ោង',tPart:'ក្រៅម៉ោង',tContract:'កិច្ចសន្យា',tIntern:'កម្មសិក្សា',lSched:'ម៉ោងធ្វើការ',sShift:'ធ្វើការជាវេន',schedHelp:'ទាន់ពេលដល់ម៉ោង ០៨:១៥:០០។ យឺតមួយវិនាទីក៏ត្រូវកត់ថាយឺតដែរ។',
-secEmer:'អ្នកទាក់ទងពេលអាសន្ន',secEmerS:'អ្នកដែលត្រូវទូរស័ព្ទទៅ ពេលមានអ្វីកើតឡើងក្នុងពេលធ្វើការ',lEcName:'ឈ្មោះអ្នកទាក់ទង',lEcRel:'ទំនាក់ទំនង',rParent:'ឪពុកម្តាយ',rSpouse:'ប្តី/ប្រពន្ធ',rSibling:'បងប្អូន',rOther:'ផ្សេងៗ',lEcPhone:'ទូរស័ព្ទអ្នកទាក់ទង',
-secAcc:'គណនីចូលប្រើ',secAccS:'ជម្រើស។ អាចបង្កើតនៅពេលក្រោយក្នុងផ្នែកគណនី។',mkAcc:'បង្កើតគណនីចូលប្រើសម្រាប់បុគ្គលិកនេះ',mkAccS:'ពួកគេអាចចុះវត្តមានដោយ QR ការិយាល័យ និងស្នើសុំច្បាប់។',lUser:'ឈ្មោះអ្នកប្រើ',lRole:'តួនាទីក្នុងប្រព័ន្ធ',roleEmp:'បុគ្គលិក',roleAdm:'អ្នកគ្រប់គ្រង',lTmpPw:'ពាក្យសម្ងាត់បណ្តោះអាសន្ន',tmpHelp:'បុគ្គលិកត្រូវប្តូរវា នៅពេលចូលលើកដំបូង។',
-draftNote:'គ្មានអ្វីត្រូវបានរក្សាទុកទេ រហូតដល់អ្នកចុច រក្សាទុកបុគ្គលិក។',cancel:'បោះបង់',saveEmp:'រក្សាទុកបុគ្គលិក',idPrev:'ការមើលឡើងដំបូងនៃកាតបុគ្គលិក',active:'កំពុងធ្វើការ',ready:'ត្រៀមរក្សាទុក',newEmp:'បុគ្គលិកថ្មី',newEmpKh:'New employee',
-ck_kh:'ឈ្មោះជាអក្សរខ្មែរ',ck_en:'ឈ្មោះជាអក្សរឡាតាំង',ck_phone:'លេខទូរស័ព្ទ',ck_pos:'តួនាទី',ck_dept:'នាយកដ្ឋាន',saved:'បានរក្សាទុកបុគ្គលិក (ការមើលឡើងដំបូងប៉ុណ្ណោះ គ្មានអ្វីត្រូវបានរក្សាទុកពិតទេ)',missing:'សូមបំពេញប្រអប់ដែលត្រូវការជាមុនសិន',
-accH:'គណនី',accP:'គ្រប់គ្រងអ្នកដែលអាចចូលប្រើ តួនាទី និងសិទ្ធិពាក្យសម្ងាត់។',createAcc:'បង្កើតគណនី',aTotal:'គណនីសរុប',aTotalF:'',aAdm:'អ្នកគ្រប់គ្រង',aAdmF:'',aActive:'សកម្មក្នុងសប្តាហ៍នេះ',aActiveF:'',aLocked:'ត្រូវបានចាក់សោ',aLockedF:'',
-phSearchAcc:'ស្វែងរកតាមឈ្មោះអ្នកប្រើ ឬឈ្មោះ',thUser:'អ្នកប្រើ',thLinked:'បុគ្គលិកដែលភ្ជាប់',thLast:'ចូលចុងក្រោយ',recent:'សកម្មភាពចូលប្រើថ្មីៗ',policy:'គោលការណ៍ពាក្យសម្ងាត់',pMin:'ប្រវែងអប្បបរមា',pMix:'អក្សរ និងលេខ',required:'ចាំបាច់',pLock:'ចាក់សោក្រោយ',pLockV:'ព្យាយាមខុស ៥ ដង',pExp:'ពាក្យសម្ងាត់ផុតកំណត់',pExpV:'រៀងរាល់ ៩០ ថ្ងៃ',
-locked:'ត្រូវបានចាក់សោ',you:'អ្នក',unlock:'ដោះសោ',reset:'កំណត់ពាក្យសម្ងាត់ឡើងវិញ',resetDone:'បានរៀបចំតំណកំណត់ពាក្យសម្ងាត់ឡើងវិញ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',accMade:'បានបង្កើតគណនី (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',
-a_in:'{u} បានចូលប្រើ',a_fail:'ការព្យាយាមចូលខុស {n} ដង សម្រាប់ {u}',a_pw:'{u} បានប្តូរពាក្យសម្ងាត់',a_new:'បានបង្កើតគណនីសម្រាប់ {u}',
-office:'ការិយាល័យកណ្តាល ភ្នំពេញ',editProf:'កែប្រវត្តិរូប',tabInfo:'ព័ត៌មានផ្ទាល់ខ្លួន',tabWork:'ការងារ',tabSec:'សុវត្ថិភាព',viewing:'កំពុងមើល។ ចុច កែប្រវត្តិរូប ដើម្បីកែប្រែ។',editing:'កំពុងកែប្រែ។ ការផ្លាស់ប្តូរនឹងត្រូវរក្សាទុក នៅពេលអ្នកចុច រក្សាទុកការកែប្រែ។',editNote:'មានតែអ្នកគ្រប់គ្រងប៉ុណ្ណោះ ដែលអាចកែតួនាទី និងលេខសម្គាល់បុគ្គលិកបាន។',saveCh:'រក្សាទុកការកែប្រែ',saveOk:'បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិរូប (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',roLocked:'គ្រប់គ្រងដោយអ្នកគ្រប់គ្រង',dHR:'ធនធានមនុស្ស',lLoc:'ទីតាំងធ្វើការ',
-chPw:'ប្តូរពាក្យសម្ងាត់',pwLast:'',curPw:'ពាក្យសម្ងាត់បច្ចុប្បន្ន',newPw:'ពាក្យសម្ងាត់ថ្មី',conPw:'បញ្ជាក់ពាក្យសម្ងាត់ថ្មី',pwHint:'ប្រើយ៉ាងតិច ១០ តួអក្សរ ដោយមានអក្សរ និងលេខ។',updPw:'ធ្វើបច្ចុប្បន្នភាពពាក្យសម្ងាត់',pwOk:'បានប្តូរពាក្យសម្ងាត់ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',pwMis:'ពាក្យសម្ងាត់មិនដូចគ្នាទេ',pwWeak:'ខ្សោយ',pwFair:'មធ្យម',pwStrong:'ខ្លាំង',
-attSum:'វត្តមានក្នុងខែនេះ',attRate:'អត្រាវត្តមាន',days:'ថ្ងៃ',leaveBal:'សមតុល្យច្បាប់',annual:'ច្បាប់ប្រចាំឆ្នាំ',sick:'ច្បាប់ឈឺ',special:'ច្បាប់ពិសេស',
-mpT:'ប្តូររូបថតប្រវត្តិរូប',mpP:'សូមជ្រើសរើសរូបថតច្បាស់ ដែលឃើញមុខត្រង់។',dropT:'អូសរូបថតមកទីនេះ',dropOr:'ឬ',browse:'រកមើលឯកសារ',dropH:'JPG ឬ PNG មិនលើស ២ MB',prevT:'មើលជាមុន',prevH:'នេះជារបៀបដែលរូបថតរបស់អ្នកបង្ហាញក្នុងកម្មវិធី។',rmPhoto:'លុបរូបថត',savePhoto:'រក្សាទុករូបថត',photoOk:'បានប្តូររូបថត',photoBad:'សូមជ្រើសរើស JPG ឬ PNG ដែលតូចជាង ២ MB',
-delT:'ដកបុគ្គលិកនេះចេញ?',delTxt:'{n} និងកំណត់ត្រាវត្តមានទាំងអស់ នឹងត្រូវដកចេញ។ មិនអាចត្រឡប់វិញបានទេ។',delOk:'បាទ/ចាស ដកចេញ',removed:'បានដកបុគ្គលិកចេញ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',
-maP:'ផ្តល់សិទ្ធិចូលប្រើ Staff Tracker ដល់បុគ្គលិក។',chooseEmp:'បុគ្គលិក',
-st_ok:'ទាន់ពេល',st_late:'យឺត',st_leave:'ឈប់សម្រាក',st_absent:'អវត្តមាន',st_active:'កំពុងធ្វើការ',
-d0:'ធនធានមនុស្ស',d1:'ហិរញ្ញវត្ថុ',d2:'ប្រតិបត្តិការ',d3:'បច្ចេកវិទ្យា',d4:'លក់',d5:'ដឹកជញ្ជូន',
-lvAnnual:'ប្រចាំឆ្នាំ',lvSick:'ឈឺ',lvSpecial:'ពិសេស',approve:'អនុម័ត',reject:'បដិសេធ',lvDays:'{n} ថ្ងៃ',lvDay1:'1 ថ្ងៃ',day1:'ថ្ងៃ',lvDone:'បានធ្វើបច្ចុប្បន្នភាពសំណើ (ការមើលឡើងដំបូងប៉ុណ្ណោះ)',
-ev_meet:'ប្រជុំក្រុម',ev_train:'ការបណ្តុះបណ្តាលសុវត្ថិភាព',ev_payroll:'ថ្ងៃបិទបញ្ជីប្រាក់ខែ',ev_hol1:'ទិវាចូលឆ្នាំសកល',ev_hol2:'ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍',ev_leave:'ឈប់សម្រាក {n} នាក់',ev_review:'ការវាយតម្លៃប្រចាំត្រីមាស',ev_party:'ពិសាអាហារចុងឆ្នាំ',
-months:['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'],dow:['ច','អ','ព','ព្រ','សុ','ស','អា'],dowFull:['ច័ន្ទ','អង្គារ','ពុធ','ព្រហស្បតិ៍','សុក្រ','សៅរ៍','អាទិត្យ'],
-nm:'កំពុងបង្ហាញ {n} នាក់'
-}};
-</script>
-<script>
-"use strict";
-/* ---------------- helpers & state ---------------- */
-const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let lang=store.get('st-lang')==='km'?'km':'en';
-const t=(k,v)=>{let s=(T[lang][k]??T.en[k]??k);if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
-const NOW=new Date();
-const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
-const ico=(id,c='ico sm')=>`<svg class="${c}"><use href="#i-${id}"/></svg>`;
-
-function toast(key,raw){
-  const w=$('#toasts'),n=el('div','toast',ico('check','ico')+'<span></span>');
-  $('span',n).textContent=raw||t(key);w.appendChild(n);setTimeout(()=>n.remove(),3200);
-}
-
-/* ---------------- data (sample only) ---------------- */
-const E=[];
-const nameOf=e=>lang==='km'?e.kh:e.en, subOf=e=>lang==='km'?e.en:e.kh;
-const av=(e,big)=>`<span class="av ${big?'lg ':''}${e.c}">${(lang==='km'?e.kh:e.en).trim().charAt(0)}</span>`;
-const person=e=>`<div class="person">${av(e)}<div style="min-width:0"><b>${nameOf(e)}</b><small>${subOf(e)}</small></div></div>`;
-const chip=s=>`<span class="chip ${s==='ok'?'ok':s}">${t('st_'+s)}</span>`;
-
-const HOL={'1-1':['International New Year','ទិវាចូលឆ្នាំសកល'],'1-7':['Victory over Genocide Day','ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍'],'3-8':["International Women's Day",'ទិវាអន្តរជាតិនារី'],'4-14':['Khmer New Year','ពិធីបុណ្យចូលឆ្នាំថ្មី'],'4-15':['Khmer New Year','ពិធីបុណ្យចូលឆ្នាំថ្មី'],'4-16':['Khmer New Year','ពិធីបុណ្យចូលឆ្នាំថ្មី'],'5-1':['International Labour Day','ទិវាពលកម្មអន្តរជាតិ'],'10-29':['Coronation Day','ព្រះរាជពិធីគ្រងព្រះបរមរាជសម្បត្តិ'],'11-9':['Independence Day','ទិវាបុណ្យឯករាជ្យជាតិ']};
-const key=(y,m,d)=>`${y}-${m+1}-${d}`;
-const FIX={};
-function eventsFor(y,m,d){
-  const out=[],k=key(y,m,d),h=HOL[(m+1)+'-'+d];
-  if(h)out.push({t:'h',title:h[lang==='km'?1:0],time:''});
-  (FIX[k]||[]).forEach(([ty,tk,x])=>out.push({t:ty,title:ty==='l'?t(tk,{n:x}):t(tk),time:ty==='l'?'':x}));
-  
-  return out;
-}
-
-/* ---------------- language & theme ---------------- */
-function applyLang(){
-  document.documentElement.lang=lang==='km'?'km':'en';
-  $$('[data-i18n]').forEach(n=>n.textContent=t(n.dataset.i18n));
-  $$('[data-i18n-html]').forEach(n=>n.innerHTML=t(n.dataset.i18nHtml));
-  $$('[data-ph]').forEach(n=>n.placeholder=t(n.dataset.ph));
-  $$('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
-  renderAll();
-}
-function setTheme(th){
-  if(th)document.documentElement.setAttribute('data-theme',th);
-  const dark=document.documentElement.getAttribute('data-theme')==='dark'||(!document.documentElement.hasAttribute('data-theme')&&matchMedia('(prefers-color-scheme:dark)').matches);
-  $('#themeBtn use').setAttribute('href',dark?'#i-sun':'#i-moon');
-  const m=document.querySelector('meta[name=theme-color]');
-  return dark;
-}
-
-/* ---------------- routing ---------------- */
-const VIEWS=['dashboard','team','add','accounts','profile'];
-const NAVMAP={dashboard:'dashboard',team:'team',add:'team',accounts:'accounts',profile:'profile'};
-function show(v,keep){
-  if(!VIEWS.includes(v))v='dashboard';
-  $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
-  $$('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.go===NAVMAP[v]));
-  $$('#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.go===NAVMAP[v]));
-  $('#pageTitle').textContent=t('t_'+v);$('#pageSub').textContent=t('s_'+v);
-  document.body.classList.remove('nav-open');
-  if(!keep)window.scrollTo(0,0);
-}
-function go(v){ if(location.hash!=='#'+v)location.hash=v; else show(v); }
-function route(){show((location.hash||'#dashboard').slice(1))}
-
-/* ---------------- dashboard ---------------- */
-function renderDash(){
-  const h=NOW.getHours(),g=h<12?'greetM':h<18?'greetA':'greetE';
-  $('#greet').textContent=t(g);
-  $('#todayLine').textContent=fmtDate(NOW);
-  // last 7 working days
-  const days=[];let d=new Date(NOW);
-  while(days.length<7){ if(d.getDay()!==0&&d.getDay()!==6)days.unshift(new Date(d)); d.setDate(d.getDate()-1); }
-  const vals=days.map(x=>sameDay(x,NOW)?[E.filter(e=>e.s==='ok').length,E.filter(e=>e.s==='late').length]:[0,0]);
-  $('#bars').innerHTML=days.map((dt,i)=>{const [a,b]=vals[i];const tot=a+b;return `<div class="bar${i===6&&sameDay(dt,NOW)?' today':''}" title="${a} / ${b}"><i class="b" style="height:${b/Math.max(1,E.length)*100}%"></i><i class="a has-b" style="height:${a/Math.max(1,E.length)*100}%"></i></div>`}).join('');
-  $('#barx').innerHTML=days.map((dt,i)=>`<span class="${sameDay(dt,NOW)?'today':''}">${t('dow')[(dt.getDay()+6)%7]}</span>`).join('');
-  // ចុះវត្តមានថ្ងៃនេះ: បង្ហាញតែអ្នកដែលបានចុះរួច (ទាំង admin ដែលមានកំណត់ត្រាបុគ្គលិក) ម្នាក់ចុះចុងក្រោយនៅលើគេ
-  const rows=E.filter(e=>e.i!=='—').sort((a,b)=>b.i.localeCompare(a.i)).slice(0,8);
-  $('#todayRows').innerHTML=rows.map(e=>`<tr><td>${person(e)}</td><td>${t('d'+e.d)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${e.s==='absent'?`<span class="chip absent">${t('sAbsent')}</span>`:chip(e.s)}</td></tr>`).join('')||`<tr><td colspan="5" class="hint" style="text-align:center;padding:22px 12px">${t('noCheckin')}</td></tr>`;
-  $('#liveCount').textContent=t('live',{n:E.filter(e=>e.i!=='—').length});
-  renderLeaveList();
-}
-const LEAVE=[];
-function renderLeaveList(){
-  const box=$('#leaveList');box.innerHTML='';
-  LEAVE.forEach((l,i)=>{const e=E[l.e];const it=el('div','it',`${av(e)}<div class="person" style="display:block;min-width:0"><b style="font-weight:600;display:block">${nameOf(e)}</b><small style="color:var(--muted);font-size:12.5px">${t(l.type)} · ${l.d===1?t('lvDay1'):t('lvDays',{n:l.d})} · ${l.r}</small></div><div class="row-act" style="margin-left:auto"><button class="mini del" aria-label="${t('reject')}" title="${t('reject')}">${ico('x')}</button><button class="mini" aria-label="${t('approve')}" title="${t('approve')}" style="color:var(--accent-ink)">${ico('check')}</button></div>`);
-    const [rej,app]=$$('button',it);
-    [rej,app].forEach(b=>b.onclick=()=>{LEAVE.splice(LEAVE.indexOf(l),1);renderLeaveList();toast('lvDone')});
-    box.appendChild(it)});
-  if(!LEAVE.length)box.appendChild(el('div','it empty','—'));
-}
-const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
-function fmtDate(d){
-  const di=(d.getDay()+6)%7;
-  return lang==='km'?`${T.km.dowFull[di]} ទី${d.getDate()} ខែ${T.km.months[d.getMonth()]} ឆ្នាំ${d.getFullYear()}`
-    :`${T.en.dowFull[di]}, ${d.getDate()} ${T.en.months[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-/* ---------------- calendar ---------------- */
-let cy=NOW.getFullYear(),cm=NOW.getMonth(),sel=new Date(NOW);
-function renderCal(){
-  $('#calTitle').textContent=lang==='km'?`${T.km.months[cm]} ${cy}`:`${T.en.months[cm]} ${cy}`;
-  const g=$('#calGrid');g.innerHTML='';
-  t('dow').forEach((d,i)=>g.appendChild(el('div','dow'+(i>4?' we':''),d)));
-  const first=new Date(cy,cm,1),lead=(first.getDay()+6)%7,dim=new Date(cy,cm+1,0).getDate(),prevDim=new Date(cy,cm,0).getDate();
-  for(let i=0;i<42;i++){
-    let day,mm=cm,yy=cy,out=false;
-    if(i<lead){day=prevDim-lead+i+1;mm=cm-1;out=true}else if(i>=lead+dim){day=i-lead-dim+1;mm=cm+1;out=true}else day=i-lead+1;
-    const dt=new Date(yy,mm,day),ev=eventsFor(dt.getFullYear(),dt.getMonth(),dt.getDate());
-    const b=el('button','day'+(out?' out':'')+((i%7)>4?' we':'')+(sameDay(dt,NOW)?' today':'')+(sameDay(dt,sel)?' sel':''));
-    b.type='button';b.setAttribute('aria-label',fmtDate(dt));b.innerHTML=`${day}`+(ev.length&&!out?`<span class="dots">${ev.slice(0,3).map(x=>`<i class="${x.t==='h'?'h':x.t==='l'?'l':''}"></i>`).join('')}</span>`:'');
-    b.onclick=()=>{sel=dt;if(out){cy=dt.getFullYear();cm=dt.getMonth()}renderCal()};
-    g.appendChild(b);
-  }
-  const ev=eventsFor(sel.getFullYear(),sel.getMonth(),sel.getDate()),a=$('#agenda');
-  a.innerHTML=`<h3>${fmtDate(sel)}</h3>`+(ev.length?ev.map(x=>`<div class="ev ${x.t}"><span class="bar-c"></span><div><b>${x.title}</b>${x.time?`<small class="tnum">${x.time}</small>`:''}</div></div>`).join(''):`<div class="empty">${t('noEv')}</div>`);
-}
-$('#calPrev').onclick=()=>{cm--;if(cm<0){cm=11;cy--}renderCal()};
-$('#calNext').onclick=()=>{cm++;if(cm>11){cm=0;cy++}renderCal()};
-$('#calToday').onclick=()=>{cy=NOW.getFullYear();cm=NOW.getMonth();sel=new Date(NOW);renderCal()};
-</script>
-<script>
-"use strict";
-/* ---------------- team ---------------- */
-let empF='all',empQ='',deptF='';
-function fillDepts(){
-  const s=$('#deptSel'),v=s.value;s.innerHTML=`<option value="">${t('allDepts')}</option>`+[0,1,2,3,4,5].map(i=>`<option value="${i}">${t('d'+i)}</option>`).join('');s.value=v;
-  const f=$('#f-dept'),fv=f.value;f.innerHTML=`<option value="" disabled selected hidden>—</option>`+[0,1,2,3,4,5].map(i=>`<option value="${i}">${t('d'+i)}</option>`).join('');f.value=fv;
-}
-function renderTeam(){
-  const q=empQ.toLowerCase();
-  const rows=E.filter(e=>(!q||(e.kh+e.en+e.id+e.pos[0]+e.pos[1]).toLowerCase().includes(q))&&(deptF===''||String(e.d)===deptF)&&(empF==='all'||(empF==='leave'?e.s==='leave':e.s!=='leave')));
-  $('#empRows').innerHTML=rows.map(e=>`<tr><td>${person(e)}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td>${e.pos[lang==='km'?1:0]}</td><td>${t('d'+e.d)}</td><td class="tnum">${e.ph}</td><td class="tnum">${e.j}</td><td>${e.s==='leave'?chip('leave'):`<span class="chip ok">${t('st_active')}</span>`}</td><td class="r"><span class="row-act"><button class="mini" data-view aria-label="${t('nProf')}" title="${t('nProf')}">${ico('eye')}</button><button class="mini" data-view aria-label="${t('editProf')}" title="${t('editProf')}">${ico('edit')}</button><button class="mini del" data-del="${e.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`).join('')||`<tr><td colspan="8" class="empty" style="text-align:center;padding:28px">—</td></tr>`;
-  $('#empCount').textContent=t('nm',{n:rows.length});
-  $$('#empRows [data-view]').forEach(b=>b.onclick=()=>go('profile'));
-  $$('#empRows [data-del]').forEach(b=>b.onclick=()=>{const e=E.find(x=>x.id===b.dataset.del);$('#delTxt').textContent=t('delTxt',{n:nameOf(e)});$('#delOk').dataset.id=e.id;openM('m-del')});
-}
-$('#empSearch').oninput=e=>{empQ=e.target.value;renderTeam()};
-$('#deptSel').onchange=e=>{deptF=e.target.value;renderTeam()};
-$('#empSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;empF=b.dataset.f;$$('#empSeg button').forEach(x=>x.classList.toggle('on',x===b));renderTeam()};
-$('#delOk').onclick=()=>{const i=E.findIndex(x=>x.id===$('#delOk').dataset.id);if(i>-1)E.splice(i,1);closeM();renderTeam();renderDash();toast('removed')};
-
-/* ---------------- add employee ---------------- */
-const REQ=[['f-kh','ck_kh'],['f-en','ck_en'],['f-phone','ck_phone'],['f-pos','ck_pos'],['f-dept','ck_dept']];
-function renderAdd(){
-  const kh=$('#f-kh').value.trim(),en=$('#f-en').value.trim(),pos=$('#f-pos').value.trim(),dept=$('#f-dept').value;
-  const first=(en||kh||'?').charAt(0).toUpperCase();
-  [$('#pvAv'),$('#addAv')].forEach(a=>{if(!a.querySelector('img'))a.textContent=first});
-  $('#pvEn').textContent=en||t('newEmp');$('#pvKh').textContent=kh||'';
-  $('#pvPos').textContent=pos||'—';$('#pvDept').textContent=dept===''?'—':t('d'+dept);
-  const jd=$('#f-join').value?new Date($('#f-join').value+'T00:00:00'):null;$('#pvJoin').textContent=jd?`${jd.getDate()} ${T.en.months[jd.getMonth()].slice(0,3)} ${jd.getFullYear()}`:'—';
-  let done=0;
-  $('#checklist').innerHTML=REQ.map(([id,k])=>{const ok=$('#'+id).value.trim()!=='';if(ok)done++;return `<div class="${ok?'done':''}"><span class="ck">${ico('check','ico sm')}</span>${t(k)}</div>`}).join('');
-  $('#readyCt').textContent=`${done} / ${REQ.length}`;
-  $('#accFields').style.display=$('#mkAcc').checked?'':'none';
-}
-$$('#v-add input,#v-add select,#v-add textarea').forEach(i=>i.addEventListener('input',renderAdd));
-$('#f-en').addEventListener('input',e=>{const u=e.target.value.trim().toLowerCase().split(/\s+/).reverse().join('.');$('#f-user').value=u});
-$('#saveEmp').onclick=()=>{
-  if(REQ.some(([id])=>$('#'+id).value.trim()==='')){toast('missing');const bad=REQ.find(([id])=>$('#'+id).value.trim()==='');$('#'+bad[0]).focus();return}
-  toast('saved');setTimeout(()=>go('team'),700);
-};
-
-/* ---------------- accounts ---------------- */
-const ACC=[];
-let accF='all',accQ='';
-function renderAcc(){
-  const q=accQ.toLowerCase();
-  const rows=ACC.filter(a=>(accF==='all'||a.role===accF)&&(!q||(a.u+E[a.e].en+E[a.e].kh).toLowerCase().includes(q)));
-  $('#accRows').innerHTML=rows.map(a=>{const e=E[a.e];return `<tr><td><div class="person">${av(e)}<div style="min-width:0"><b>${a.u}${a.me?` <span class="chip plain" style="height:20px;font-size:11px;margin-left:4px">${t('you')}</span>`:''}</b><small>${nameOf(e)}</small></div></div></td><td>${a.role==='admin'?`<span class="chip role">${t('roleAdm')}</span>`:`<span class="chip plain">${t('roleEmp')}</span>`}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td class="tnum">${a.last[lang==='km'?1:0]}</td><td>${a.st==='locked'?`<span class="chip absent">${t('locked')}</span>`:`<span class="chip ok">${t('st_active')}</span>`}</td><td class="r"><span class="row-act">${a.st==='locked'?`<button class="mini" data-unlock aria-label="${t('unlock')}" title="${t('unlock')}" style="color:var(--accent-ink);border-color:var(--line)">${ico('unlock')}</button>`:''}<button class="mini" data-reset aria-label="${t('reset')}" title="${t('reset')}">${ico('key')}</button>${a.me?'':`<button class="mini del" data-adel="${a.u}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button>`}</span></td></tr>`}).join('');
-  $('#accCount').textContent=t('nm',{n:rows.length}).replace('48','41').replace('៤៨','៤១');
-  $$('#accRows [data-reset]').forEach(b=>b.onclick=()=>toast('resetDone'));
-  $$('#accRows [data-unlock]').forEach(b=>b.onclick=()=>{ACC.find(a=>a.st==='locked').st='active';renderAcc();toast('saveOk')});
-  $$('#accRows [data-adel]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.adel);$('#delTxt').textContent=t('delTxt',{n:a.u});$('#delOk').dataset.id='';openM('m-del')});
-  const act=[];
-  $('#activity').innerHTML=act.map(([k,u,n,c,w])=>`<div class="act"><span class="pin ${c==='ok'?'':c}">${ico(k==='fail'?'alert':k==='pw'?'lock':k==='new'?'plus':'check')}</span><div><b>${t('a_'+k,{u,n})}</b><small>${w}</small></div></div>`).join('');
-}
-$('#accSearch').oninput=e=>{accQ=e.target.value;renderAcc()};
-$('#accSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;accF=b.dataset.f;$$('#accSeg button').forEach(x=>x.classList.toggle('on',x===b));renderAcc()};
-$('#accOk').onclick=()=>{closeM();toast('accMade')};
-
-/* ---------------- profile ---------------- */
-function renderProfile(){
-  const kh=$('#p-kh').value,en=$('#p-en').value;
-  $('#profName').textContent=lang==='km'?kh:en;
-  $('#profSub').textContent=``;
-  const rowsC=[];
-  const wk=lang==='km'?T.km.dow:T.en.dow;
-  $('#miniCal').innerHTML=wk.map(d=>`<span class="help" style="text-align:center;font-size:11px">${d}</span>`).join('')+rowsC.map(r=>[...r,'n','n']).flat().map(c=>`<i class="${c==='f'?'':c}"></i>`).join('');
-}
-function setEdit(on){
-  $$('.pf').forEach(i=>i.readOnly=!on);
-  $('#editBar').hidden=!on;$('#editBtn').hidden=on;
-  $('#editHint').textContent=t(on?'editing':'viewing');
-  if(on)$('#p-kh').focus();
-}
-$('#editBtn').onclick=()=>{$('#profTabs button').click();setEdit(true)};
-$('#editCancel').onclick=()=>setEdit(false);
-$('#editSave').onclick=()=>{setEdit(false);renderProfile();toast('saveOk')};
-$('#profTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#profTabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.pane))};
-$('#s-new').oninput=()=>{
-  const v=$('#s-new').value;let s=0;if(v.length>=10)s++;if(/[a-z]/i.test(v)&&/\d/.test(v))s++;if(/[^a-z0-9]/i.test(v)&&v.length>=10)s++;
-  const bar=$('#pwBar');bar.style.width=v?(s===0?18:s===1?45:s===2?72:100)+'%':'0';bar.parentElement.className='meter'+(s<2?' d':s===2?' w':'');
-  $('#pwHelp').textContent=v?t(s<2?'pwWeak':s===2?'pwFair':'pwStrong'):t('pwHint');
-};
-$('#pwSave').onclick=()=>{ if($('#s-new').value!==$('#s-con').value){toast('pwMis');return} toast('pwOk') };
-
-/* ---------------- modals & photo ---------------- */
-let photoTarget='profile',pendingPhoto=null,lastFocus=null;
-function openM(id){lastFocus=document.activeElement;const m=$('#'+id);m.classList.add('on');(m.querySelector('input:not([hidden]),select,button.btn'))?.focus()}
-function closeM(){$$('.scrim.on').forEach(m=>m.classList.remove('on'));lastFocus?.focus?.()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();document.body.classList.remove('nav-open')}});
-$$('.scrim').forEach(m=>m.addEventListener('mousedown',e=>{if(e.target===m)closeM()}));
-$$('[data-close]').forEach(b=>b.onclick=closeM);
-$$('[data-open]').forEach(b=>b.onclick=()=>{
-  if(b.dataset.open==='m-photo'){photoTarget=b.dataset.target;pendingPhoto=null;resetCrop()}
-  openM(b.dataset.open)});
-function resetCrop(){
-  const c=$('#cropAv');c.innerHTML='';
-  const src=photoTarget==='add'?$('#addAv'):$('#profAv'),img=src.querySelector('img');
-  if(img){const i=new Image();i.src=img.src;c.appendChild(i)}else c.textContent=photoTarget==='add'?($('#addAv').textContent||'?'):'A';
-}
-function loadFile(f){
-  if(!f||!/^image\/(png|jpeg)$/.test(f.type)||f.size>2*1024*1024){toast('photoBad');return}
-  const r=new FileReader();r.onload=()=>{pendingPhoto=r.result;const i=new Image();i.src=r.result;const c=$('#cropAv');c.innerHTML='';c.appendChild(i)};r.readAsDataURL(f);
-}
-$('#file').onchange=e=>loadFile(e.target.files[0]);
-const drop=$('#drop');
-['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
-['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
-drop.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
-$('#rmPhoto').onclick=()=>{pendingPhoto='';$('#cropAv').innerHTML=photoTarget==='add'?($('#addAv').textContent||'?'):'A'};
-$('#savePhoto').onclick=()=>{
-  if(pendingPhoto!==null){
-    const targets=photoTarget==='add'?[$('#addAv'),$('#pvAv')]:[$('#profAv'),$('.me .av')];
-    targets.forEach(a=>{a.innerHTML='';if(pendingPhoto){const i=new Image();i.src=pendingPhoto;a.appendChild(i)}else{a.textContent=photoTarget==='add'?'?':'A'}});
-    if(photoTarget==='add')renderAdd();
-  }
-  closeM();toast('photoOk');
-};
-
-/* ---------------- shell wiring ---------------- */
-$$('[data-go]').forEach(a=>a.addEventListener('click',e=>{
-  e.preventDefault();const v=a.dataset.go;
-  if(v==='x'){toast('tNA');document.body.classList.remove('nav-open');return}
-  go(v)}));
-$$('[data-toast]').forEach(b=>b.addEventListener('click',()=>toast(b.dataset.toast)));
-$('#menuBtn').onclick=()=>document.body.classList.toggle('nav-open');
-$('#navScrim').onclick=()=>document.body.classList.remove('nav-open');
-$$('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;store.set('st-lang',lang);applyLang()});
-$('#themeBtn').onclick=()=>{const dark=setTheme();const n=dark?'light':'dark';setTheme(n);store.set('st-theme',n)};
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.code==='KeyK'||e.key.toLowerCase()==='k')){e.preventDefault();const s=$('#gSearch');s.focus();s.select()}else if(e.key==='Escape'&&document.activeElement===$('#gSearch'))$('#gSearch').blur()}); // e.code ដំណើរការទោះប្រើក្តារចុចខ្មែរ
-window.addEventListener('hashchange',route);
-
-function renderAll(){fillDepts();renderDash();renderCal();renderTeam();renderAdd();renderAcc();renderProfile();show((location.hash||'#dashboard').slice(1),true)}
-const savedTheme=store.get('st-theme');if(savedTheme==='dark'||savedTheme==='light')document.documentElement.setAttribute('data-theme',savedTheme);
-setTheme();applyLang();
-</script>
-
-<script>
-/* Staff Tracker add-on: ដាក់ក្រោយ <script> ចុងក្រោយ, មុន </body> */
-"use strict";
-(()=>{
-const KEY='st-data-v2';
-const day=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const hm=()=>new Date().toTimeString().slice(0,5);
-const clean=s=>String(s).replace(/[<>&"]/g,'').trim();
-const L=(en,km)=>lang==='km'?km:en;
-const byId=id=>E.find(e=>e.id===id);
-
-/* ---- load ---- */
-let D=null;try{D=JSON.parse(store.get(KEY))}catch(e){}
-if(D){E.splice(0,E.length,...D.E);ACC.splice(0,ACC.length,...D.ACC)}
-else{ACC.forEach(a=>a.eid=E[a.e].id);
-  D={day:day(),next:1,qr:'',prof:{},photo:'',leaves:LEAVE.map((l,n)=>({n,eid:E[l.e].id,type:l.type,d:l.d,r:l.r,status:'Pending'}))}}
-if(D.day!==day()){D.day=day();E.forEach(e=>{e.i=e.o='—';if(e.s!=='leave')e.s='absent'})}
-const save=()=>{}; // មិនរក្សាទិន្នន័យបុគ្គលិកក្នុង browser
-const sync=()=>{for(let i=ACC.length-1;i>=0;i--){const a=ACC[i];a.e=E.findIndex(e=>e.id===a.eid);if(a.e<0)ACC.splice(i,1)}
-  D.leaves=D.leaves.filter(l=>byId(l.eid))};
-
-/* ---- new views ---- */
-const head=(h,btn)=>`<div class="page-head"><div><h2>${h}</h2></div><div class="actions">${btn}</div></div>`;
-const table=(cols,rows)=>`<div class="card"><div class="tbl-wrap"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
-const btn=(act,id,txt,cls='ghost sm')=>`<button class="btn ${cls}" data-act="${act}" data-id="${id}">${txt}</button>`;
-['attendance','leave','qr'].forEach(v=>{
-  const s=el('section','view');s.id='v-'+v;$('.content').appendChild(s);VIEWS.push(v);NAVMAP[v]=v;
-  $(`#nav a[href="#${v}"]`).dataset.go=v});
-Object.assign(T.en,{t_attendance:'Attendance',s_attendance:'Today’s records',t_leave:'Leave',s_leave:'Requests and approvals',t_qr:'Office QR',s_qr:'Check-in code'});
-Object.assign(T.km,{t_attendance:'វត្តមាន',s_attendance:'កំណត់ត្រាថ្ងៃនេះ',t_leave:'ច្បាប់',s_leave:'សំណើ និងការអនុម័ត',t_qr:'QR ការិយាល័យ',s_qr:'កូដចុះវត្តមាន'});
-
-function views(){
-  $('#v-attendance').innerHTML=head(t('t_attendance'),btn('csv','',t('exportCsv')))+table([t('thEmp'),t('thIn'),t('thOut'),t('thStatus'),''],
-    E.map(e=>`<tr><td>${person(e)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${chip(e.s)}</td><td class="r">${e.s==='leave'?'':e.i==='—'?btn('in',e.id,L('Check in','ចូល'),'sm'):e.o==='—'?btn('out',e.id,L('Check out','ចេញ')):''}</td></tr>`).join(''));
-  $('#v-leave').innerHTML=head(t('t_leave'),'')+
-    `<div class="card"><div class="toolbar"><select class="sel" id="lv-e">${E.map(e=>`<option value="${e.id}">${nameOf(e)}</option>`).join('')}</select><select class="sel" id="lv-t">${['lvAnnual','lvSick','lvSpecial'].map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select><input class="inp" type="date" id="lv-a" style="width:160px" value="${day()}"><input class="inp" type="date" id="lv-b" style="width:160px" value="${day()}">${btn('req','',L('Request leave','ស្នើសុំច្បាប់'),'')}</div></div>`+
-    table([t('thEmp'),L('Type','ប្រភេទ'),L('Dates','កាលបរិច្ឆេទ'),t('thStatus'),''],
-    D.leaves.map(l=>`<tr><td>${person(byId(l.eid))}</td><td>${t(l.type)}</td><td>${l.r}</td><td><span class="chip ${{Pending:'late',Approved:'ok',Rejected:'absent'}[l.status]}">${{Pending:L('Pending','រង់ចាំ'),Approved:L('Approved','បានអនុម័ត'),Rejected:L('Rejected','បានបដិសេធ')}[l.status]}</span></td><td class="r">${l.status==='Pending'?btn('Approved',l.n,t('approve'),'sm')+' '+btn('Rejected',l.n,t('reject')):''}</td></tr>`).join(''));
-  $('#v-qr').innerHTML=head(t('t_qr'),btn('qr','',L('New code','បង្កើតកូដថ្មី'),''))+`<div class="card card-b" style="display:grid;place-items:center"><div id="qrBox" style="background:#fff;padding:16px;border-radius:12px"></div></div>`;
-  drawQR();
-}
-function drawQR(){
-  if(!D.qr)D.qr='STAFF-'+Math.random().toString(36).slice(2,10);
-  const b=$('#qrBox');if(!b)return;b.innerHTML='';
-  if(window.QRCode)new QRCode(b,{text:D.qr,width:220,height:220});else b.textContent=D.qr;
-}
-const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=drawQR;document.head.appendChild(s);
-
-/* ---- keep original renders, add sync + save ---- */
-const dash0=renderDash,team0=renderTeam,acc0=renderAcc,list0=renderLeaveList,all0=renderAll;
-const counts=()=>{const n=D.leaves.filter(l=>l.status==='Pending').length;$('#nav .count').textContent=n;$('#v-dashboard .card-h .chip.late').textContent=n};
-renderLeaveList=()=>{
-  const p=D.leaves.filter(l=>l.status==='Pending');
-  LEAVE.splice(0,LEAVE.length,...p.map(l=>({...l,e:E.findIndex(e=>e.id===l.eid)})));list0();
-  $$('#leaveList .row-act').forEach((r,i)=>$$('button',r).forEach((b,j)=>b.onclick=()=>decide(p[i].n,j?'Approved':'Rejected')));counts()};
-renderDash=()=>{sync();dash0();save()};
-renderTeam=()=>{sync();team0();save()};
-renderAcc=()=>{sync();acc0();
-  $('#a-emp').innerHTML=E.filter(e=>!ACC.some(a=>a.eid===e.id)).map(e=>`<option value="${e.id}">${nameOf(e)}</option>`).join('');save()};
-renderAll=()=>{sync();all0();views();save()};
-const refresh=()=>{renderAll();toast('saveOk')};
-function decide(n,status){D.leaves.find(l=>l.n===+n).status=status;refresh()}
-
-/* ---- actions ---- */
-$('.content').addEventListener('click',ev=>{
-  const b=ev.target.closest('[data-act]');if(!b)return;
-  const {act,id}=b.dataset,e=byId(id);
-  if(act==='in'){e.i=hm();e.s=e.i>'09:05'?'late':'ok';refresh()}
-  else if(act==='out'){e.o=hm();refresh()}
-  else if(act==='Approved'||act==='Rejected')decide(id,act);
-  else if(act==='qr'){D.qr='';drawQR();save()}
-  else if(act==='req'){const a=$('#lv-a').value,z=$('#lv-b').value;if(!a||z<a)return toast('',L('Check the dates','សូមពិនិត្យកាលបរិច្ឆេទ'));
-    D.leaves.push({n:Date.now(),eid:$('#lv-e').value,type:$('#lv-t').value,d:(new Date(z)-new Date(a))/864e5+1,r:a+' – '+z,status:'Pending'});refresh()}
-  else if(act==='csv')csv();
-});
-function csv(){
-  const u=URL.createObjectURL(new Blob(['\ufeffID,Name,Check-in,Check-out,Status\n'+E.map(e=>[e.id,e.en,e.i,e.o,e.s].join(',')).join('\n')],{type:'text/csv'}));
-  const a=el('a');a.href=u;a.download=`attendance-${day()}.csv`;a.click();URL.revokeObjectURL(u);
-}
-$$('[data-toast="tExport"],[data-toast="tManual"]').forEach(b=>b.replaceWith(Object.assign(b.cloneNode(true),{onclick:b.dataset.toast==='tExport'?csv:()=>go('attendance')})));
-
-$('#saveEmp').onclick=()=>{
-  const miss=REQ.find(([id])=>!$('#'+id).value.trim());
-  if(miss){toast('missing');$('#'+miss[0]).focus();return}
-  const v=id=>clean($('#'+id).value),eid='ST-'+String(D.next++).padStart(4,'0');
-  const j=new Date(($('#f-join').value||day())+'T00:00');
-  E.push({id:eid,kh:v('f-kh'),en:v('f-en'),pos:[v('f-pos'),v('f-pos')],d:+v('f-dept'),ph:v('f-phone'),j:j.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}),s:'absent',i:'—',o:'—',c:'c'+(1+E.length%6)});
-  const u=v('f-user');if($('#mkAcc').checked&&u&&!ACC.some(a=>a.u===u))ACC.push({u,eid,role:$('#f-role').selectedIndex?'admin':'employee',last:['—','—'],st:'active'});
-  ['f-kh','f-en','f-phone','f-pos','f-user','f-mail','f-addr','f-nid','f-ec','f-ep'].forEach(i=>{const node=$('#'+i);if(node)node.value='';});
-  $('#f-id').value='ST-'+String(D.next).padStart(4,'0');$('#pvId').textContent=$('#f-id').value;
-  renderAll();toast('saved');go('team');
-};
-$('#accOk').onclick=()=>{
-  const u=clean($('#a-user').value),eid=$('#a-emp').value;
-  if(!u||!eid||ACC.some(a=>a.u===u))return toast('',L('Username is empty or taken','ឈ្មោះអ្នកប្រើទទេ ឬមានរួចហើយ'));
-  ACC.push({u,eid,role:$('#a-role').selectedIndex?'admin':'employee',last:['—','—'],st:'active'});closeM();renderAll();toast('accMade');
-};
-let delAcc=null;const del0=$('#delOk').onclick;
-document.addEventListener('click',e=>{if(e.target.closest('[data-adel]'))delAcc=e.target.closest('[data-adel]').dataset.adel;else if(e.target.closest('[data-del]'))delAcc=null},true);
-$('#delOk').onclick=()=>{if(delAcc){ACC.splice(ACC.findIndex(a=>a.u===delAcc),1);delAcc=null;closeM();renderAll();toast('saveOk')}else{del0();renderAll()}};
-
-/* ---- profile + photo ---- */
-Object.entries(D.prof).forEach(([k,v])=>{const n=$('#'+k);if(n)n.value=v;});
-const paint=()=>{if(D.photo)[$('#profAv'),$('.me .av')].forEach(a=>{if(!a)return;a.innerHTML='';const i=new Image();i.src=D.photo;a.appendChild(i)})};
-$('#editSave').addEventListener('click',()=>{$$('.pf').forEach(i=>D.prof[i.id]=i.value);save()});
-$('#editCancel').addEventListener('click',()=>{Object.entries(D.prof).forEach(([k,v])=>{const n=$('#'+k);if(n)n.value=v;})});
-$('#savePhoto').addEventListener('click',()=>{D.photo=$('#profAv img')?.src||'';save()});
-$('#gSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){empQ=$('#empSearch').value=e.target.value;renderTeam();go('team')}});
-
-renderAll();paint();
-})();
-</script>
-
-
-
-<style>.preview-note,.pg{display:none}</style>
-<script id="real-stats">
-(()=>{
-  const set=(sel,values,total)=>document.querySelectorAll(sel+' .stat').forEach((c,i)=>{
-    c.querySelector('.num b').textContent=values[i];
-    const sp=c.querySelector('.num span.tnum'); if(sp) sp.textContent='/ '+total;
-    const m=c.querySelector('.meter i'); if(m) m.style.width=(total?values[i]/total*100:0)+'%';
-  });
-  const fill=()=>{
-    const n=k=>E.filter(e=>e.s===k).length;
-    set('#v-dashboard .stats',[n('ok'),n('late'),n('leave'),n('absent')],E.length);
-    set('#v-accounts .mini-stats',[ACC.length,ACC.filter(a=>a.role==='admin').length,ACC.filter(a=>a.last[0]!=='—').length,ACC.filter(a=>a.st==='locked').length],ACC.length);
-  };
-  const all=renderAll; renderAll=()=>{all();fill()};
-  renderAll();
-})();
-</script>
-<script src="/js/live.js"></script>
-<script src="/js/teams.js"></script>
-</body></html>
+<script src="/js/i18n.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

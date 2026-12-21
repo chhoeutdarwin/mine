@@ -4,7 +4,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 
-module.exports = (app, db, { wrap, adminOnly }) => {
+module.exports = (app, db, { wrap, adminOnly, canAct }) => {
   const DIR = path.join(__dirname, '..', 'uploads');
   const find = async id => (await db.query('SELECT photo_path FROM employees WHERE id=?', [id]))[0][0];
   const drop = name => name && fs.unlink(path.join(DIR, path.basename(name))).catch(() => {});
@@ -14,7 +14,8 @@ module.exports = (app, db, { wrap, adminOnly }) => {
     res.json(rows);
   }));
 
-  app.get('/api/v2/employees/:id/photo', adminOnly, wrap(async (req, res) => {
+  app.get('/api/v2/employees/:id/photo', wrap(async (req, res) => {
+    if (!canAct(req, req.params.id)) return res.status(403).end(); // admin ឬម្ចាស់រូបខ្លួនឯង
     const e = await find(req.params.id);
     if (!e?.photo_path) return res.status(404).end();
     res.sendFile(path.join(DIR, path.basename(e.photo_path)));

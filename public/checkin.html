@@ -39,7 +39,13 @@
         locating:'Getting your location…', successIn:'Check-in recorded.', successOut:'Check-out recorded.',
         generic:'Could not complete attendance. Try again or ask an administrator for help.', network:'Could not connect to the server.',
         outside:'Your location could not be verified. Move closer to the office and try again.',
-        notLinked:'Your account has no employee record yet. Open Profile, fill in your name and press Save, then scan again.'
+        notLinked:'Your account has no employee record yet. Open Profile, fill in your name and press Save, then scan again.',
+        INVALID_QR:'This QR code is not valid. Scan the current QR code at the office.', OFFICE_NOT_SET:'The office location is not set yet. Ask an admin to set it.',
+        LOCATION_REQUIRED:'Your location is required. Allow location access and try again.', WEAK_GPS:'GPS signal is too weak (about {accuracy} m). Move near a window or outside and try again.',
+        TOO_FAR:'You are about {distance} m from the office. You must be within {radius} m.', ALREADY_IN:'You already checked in at {time}.', ALREADY_OUT:'You already checked out at {time}.',
+        NO_CHECKIN:'Check in first before checking out.', MUST_CHANGE_PASSWORD:'Please change your password first, then scan again.', changePw:'Change password',
+        denied:'Location permission is blocked. Allow location for this site in your browser settings, then try again.', unavailable:'Your phone could not find its location. Turn on GPS / location services and try again.', timeout:'Getting your location took too long. Move near a window and try again.',
+        at:'at', hello:'Hello,'
       },
       km: {
         title:'ចុះវត្តមានការិយាល័យ', subtitle:'បញ្ជាក់វត្តមានរបស់អ្នកនៅការិយាល័យ។', in:'ចុះចូល', out:'ចុះចេញ',
@@ -49,7 +55,13 @@
         locating:'កំពុងទទួលទីតាំង…', successIn:'បានកត់ត្រាចុះចូល។', successOut:'បានកត់ត្រាចុះចេញ។',
         generic:'មិនអាចកត់ត្រាវត្តមានបានទេ។ សូមព្យាយាមម្ដងទៀត ឬទាក់ទងអ្នកគ្រប់គ្រង។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ.',
         outside:'មិនអាចផ្ទៀងផ្ទាត់ទីតាំងបានទេ។ សូមចូលទៅជិតការិយាល័យ ហើយព្យាយាមម្ដងទៀត។',
-        notLinked:'គណនីរបស់អ្នកមិនទាន់មានកំណត់ត្រាបុគ្គលិកទេ។ សូមបើកទំព័រ Profile បំពេញឈ្មោះ ហើយចុច Save រួចស្កេនម្ដងទៀត។'
+        notLinked:'គណនីរបស់អ្នកមិនទាន់មានកំណត់ត្រាបុគ្គលិកទេ។ សូមបើកទំព័រ Profile បំពេញឈ្មោះ ហើយចុច Save រួចស្កេនម្ដងទៀត។',
+        INVALID_QR:'QR នេះមិនត្រឹមត្រូវទេ។ សូមស្កេន QR បច្ចុប្បន្នដែលបិទនៅការិយាល័យ។', OFFICE_NOT_SET:'មិនទាន់កំណត់ទីតាំងការិយាល័យទេ។ សូមប្រាប់អ្នកគ្រប់គ្រង។',
+        LOCATION_REQUIRED:'ត្រូវការទីតាំងរបស់អ្នក។ សូមអនុញ្ញាតទីតាំង ហើយព្យាយាមម្ដងទៀត។', WEAK_GPS:'សញ្ញា GPS ខ្សោយពេក (ប្រហែល {accuracy} ម៉ែត្រ)។ សូមទៅជិតបង្អួច ឬខាងក្រៅ ហើយព្យាយាមម្ដងទៀត។',
+        TOO_FAR:'អ្នកនៅឆ្ងាយពីការិយាល័យប្រហែល {distance} ម៉ែត្រ។ ត្រូវនៅក្នុងរង្វង់ {radius} ម៉ែត្រ។', ALREADY_IN:'អ្នកបានចុះចូលរួចហើយនៅម៉ោង {time}។', ALREADY_OUT:'អ្នកបានចុះចេញរួចហើយនៅម៉ោង {time}។',
+        NO_CHECKIN:'សូមចុះចូលជាមុនសិន ទើបចុះចេញបាន។', MUST_CHANGE_PASSWORD:'សូមប្តូរពាក្យសម្ងាត់ជាមុនសិន រួចស្កេនម្ដងទៀត។', changePw:'ប្តូរពាក្យសម្ងាត់',
+        denied:'ទីតាំងត្រូវបានហាមឃាត់។ សូមអនុញ្ញាតទីតាំងសម្រាប់គេហទំព័រនេះក្នុង Settings របស់ browser រួចព្យាយាមម្ដងទៀត។', unavailable:'ទូរស័ព្ទរកទីតាំងមិនឃើញ។ សូមបើក GPS / សេវាទីតាំង ហើយព្យាយាមម្ដងទៀត។', timeout:'ការរកទីតាំងយូរពេក។ សូមទៅជិតបង្អួច ហើយព្យាយាមម្ដងទៀត។',
+        at:'នៅម៉ោង', hello:'សួស្តី '
       }
     };
     const params = new URLSearchParams(location.search);
@@ -92,14 +104,18 @@
           return;
         }
         const user = await response.json().catch(() => ({}));
+        if (response.status === 403 && user.code === 'MUST_CHANGE_PASSWORD') {
+          show(copy[lang].MUST_CHANGE_PASSWORD, 'error'); buttons.forEach(button => button.disabled = true); return;
+        }
         if (!response.ok) throw new Error(user.error || copy[lang].generic);
+        if (user.mustChangePassword) { show(copy[lang].MUST_CHANGE_PASSWORD, 'error'); buttons.forEach(button => button.disabled = true); return; }
         // អនុញ្ញាតទាំង employee និង admin ដែលមានកំណត់ត្រាបុគ្គលិកភ្ជាប់ (Admin ត្រូវរក្សាទុក Profile សិន)
         if (!user.employeeId) {
           show(user.role === 'admin' ? copy[lang].notLinked : copy[lang].generic, 'error');
           buttons.forEach(button => button.disabled = true);
           return;
         }
-        document.getElementById('employeeName').textContent = user.username;
+        document.getElementById('employeeName').textContent = copy[lang].hello + (lang === 'km' && user.nameKh ? user.nameKh : user.name || user.username);
         document.getElementById('employeeName').hidden = false;
         sessionReady = true;
         show(copy[lang].note);
@@ -109,13 +125,18 @@
       }
     })();
 
+    const fmt = (text, data = {}) => text.replace(/\{(\w+)\}/g, (_, k) => data[k] ?? '');
+    function apiError(result) { // បកប្រែ code ពី server តាមភាសាដែលជ្រើស
+      const text = copy[lang][result.code];
+      return text ? fmt(text, result) : (result.error || copy[lang].generic);
+    }
     function getPosition() {
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) return reject(new Error(copy[lang].noGeo));
         if (!window.isSecureContext) return reject(new Error(copy[lang].insecure));
         navigator.geolocation.getCurrentPosition(
           position => resolve(position),
-          error => reject(new Error(error.code === 1 ? copy[lang].noGeo : copy[lang].outside)),
+          error => reject(new Error(error.code === 1 ? copy[lang].denied : error.code === 3 ? copy[lang].timeout : copy[lang].unavailable)),
           { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
         );
       });
@@ -139,8 +160,9 @@
           location.replace(CONFIG.loginPath+'?next='+encodeURIComponent(next));
           return;
         }
-        if (!response.ok) throw new Error(result.error || copy[lang].generic);
-        show(action === 'in' ? copy[lang].successIn : copy[lang].successOut, 'success');
+        if (!response.ok) throw new Error(apiError(result));
+        const ok = action === 'in' ? copy[lang].successIn : copy[lang].successOut;
+        show(result.time ? ok.replace(/[.។]$/, '') + ' ' + copy[lang].at + ' ' + result.time : ok, 'success');
       } catch (err) {
         show(err instanceof TypeError ? copy[lang].network : err.message, 'error');
       } finally {

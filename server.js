@@ -1,15 +1,19 @@
-// ===== server.js (កំណែមាន Login/Logout + Role: admin / employee) =====
+// ===== server.js (v2) — Staff Tracker =====
 // (1) ភ្ជាប់ MySQL (2) Login ដោយ Session Cookie (3) API ត្រូវពិនិត្យសិទ្ធិរាល់ពេល
+// ឯកសារជំនួយ: src/rules.js (ច្បាប់ម៉ោង/ថ្ងៃឈប់), src/reports.js (វត្តមានតាមថ្ងៃ/ខែ), src/calendar.js,
+//             src/employees.js (បុគ្គលិក/profile), src/photo.js, src/security.js
 require('dotenv').config({ override: true });
 const express = require('express');
 const mysql = require('mysql2/promise');
 const path = require('path');
+const fs = require('fs/promises');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const { rateLimit } = require('express-rate-limit');
 const crypto = require('crypto');
 const MySQLStore = require('express-mysql-session')(session);
 const QRCode = require('qrcode');
+const R = require('./src/rules');
 
 // SESSION_SECRET = ពាក្យសម្ងាត់សម្រាប់ចុះហត្ថលេខា Cookie (ដាក់ក្នុង .env)
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
@@ -20,17 +24,20 @@ if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
 const app = express();
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1); // ពេលនៅពីក្រោយ Railway/Render
 app.use(express.json());
+app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); }); // Express 5: body អាចគ្មាន
 
-const TZ = process.env.TZ_OFFSET || '+07:00'; // ម៉ោងកម្ពុជា ដើម្បីឲ្យ CURDATE()/CURTIME() ត្រូវ
+const TZ = /^[+-]\d{2}:\d{2}$/.test(process.env.TZ_OFFSET || '') ? process.env.TZ_OFFSET : '+07:00'; // ម៉ោងកម្ពុជា
 const db = mysql.createPool({
   host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT) || 3306,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
   dateStrings: true,
 });
-db.pool.on('connection', c => c.query(`SET time_zone = '${TZ}'`));
-// Session: ចាំថាអ្នកណា Login. Cookie ជា httpOnly (JavaScript អានមិនបាន) ហើយផុតកំណត់ក្រោយ ៨ ម៉ោង
+db.pool.on('connection', c => c.query(`SET time_zone = '${TZ}'`)); // ឱ្យ CURDATE()/CURTIME() ត្រូវម៉ោងកម្ពុជា
+
+// Session: ចាំថាអ្នកណា Login. Cookie ជា httpOnly ហើយផុតកំណត់ក្រោយ ៨ ម៉ោង
 app.use(session({
   store: new MySQLStore({ createDatabaseTable: true }, db), // Session រក្សាក្នុង MySQL មិនបាត់ពេល restart
   name: 'sid',
@@ -47,9 +54,12 @@ app.use(session({
 
 require('./src/security')(app, db);
 
-const wrap = fn => (req, res) =>
-  fn(req, res).catch(err => {
-    if (err.code === 'ER_NO_REFERENCED_ROW_2') return res.status(400).json({ error: 'Employee not found' });
+// ----- កំហុស: throw httpError(400, 'សារ', 'CODE') ដើម្បីឆ្លើយ JSON ស្អាត -----
+const httpError = (status, message, code, extra) => Object.assign(new Error(message), { status, errCode: code, extra });
+const wrap = fn => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(err => {
+    if (err.status) return res.status(err.status).json({ error: err.message, code: err.errCode, ...err.extra });
+    if (err.code === 'ER_NO_REFERENCED_ROW_2') return res.status(400).json({ error: 'Employee or department not found' });
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Already exists (username or employee already has an account)' });
     console.error(err);
     res.status(500).json({ error: 'Server error' });
@@ -64,7 +74,6 @@ app.get('/', wrap(async (req, res) => {
 }));
 app.get('/index.html', (req, res) => res.redirect('/'));
 app.get('/me.html', (req, res) => res.redirect('/'));
-app.get('/favicon.ico', (req, res) => res.redirect(301, '/logo.svg')); // browser ស្នើ favicon.ico ដោយខ្លួនឯង
 app.use(express.static(path.join(__dirname, 'public'), { index: false, dotfiles: 'deny' }));
 
 // ===== Helpers សិទ្ធិ =====
@@ -74,22 +83,42 @@ const adminOnly = (req, res, next) =>
   isAdmin(req) ? next() : res.status(403).json({ error: 'Admins only' });
 
 const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Other'];
-// LATE_AFTER ក្នុង .env (ឧ. 08:15 ឬ 08:15:00). Late = Check-in "ក្រោយ" ម៉ោងនេះ (ប្រៀបធៀបដល់វិនាទី)។
-//   08:15:00 => ទាន់ពេល, 08:15:01 => យឺត. បើអត់ដាក់ ឬខុសទម្រង់ ប្រើ 08:15:00
-const _la = String(process.env.LATE_AFTER || '08:15').trim();
-const LATE_AFTER = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(_la) ? (_la.length === 5 ? _la + ':00' : _la) : '08:15:00';
-console.log('Late after ' + LATE_AFTER);
-// ច្បាប់ម៉ោងយឺត (តាម work_schedule) និងថ្ងៃឈប់សម្រាក នៅក្នុង src/rules.js
-const rules = require('./src/rules')(LATE_AFTER);
-const { lateSql, offDaySql, isLateSql } = rules;
+// LATE_AFTER ក្នុង .env (ឧ. 08:15)។ 08:15:00 => ទាន់ពេល, 08:15:01 => យឺត (សម្រាប់កាលវិភាគ 08:00-17:00)
+// កាលវិភាគផ្សេងៗ: ពេលអនុគ្រោះដូចគ្នា (09:00-18:00 => 09:15:00), "Shift" => មិនដែលយឺត
+const LATE_AFTER = R.parseLateAfter(process.env.LATE_AFTER);
+const WORK_DAYS = R.parseWorkDays(process.env.WORK_DAYS); // លំនាំដើម ច័ន្ទ-សុក្រ
+const rules = R.createRules({ lateAfter: LATE_AFTER, workDays: WORK_DAYS });
+console.log('Late after ' + LATE_AFTER + ' (08:00 shift) · working days: ' + [...WORK_DAYS].sort().join(','));
+
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 const goodPassword = p => typeof p === 'string' && p.length >= 8 && p.length <= 72;
-const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10); // ឱ្យពេល Login ខុសមានល្បឿនដូចគ្នា
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12); // ឱ្យពេល Login ខុសមានល្បឿនដូចគ្នា
+const today = async () => (await db.query('SELECT CURDATE() AS d'))[0][0].d; // ថ្ងៃនេះតាមម៉ោងកម្ពុជា
+const hm = t => String(t || '').slice(0, 5);
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+const dropPhoto = name => name && fs.unlink(path.join(UPLOAD_DIR, path.basename(name))).catch(() => {});
+const logEvent = (userId, action) =>
+  db.query('INSERT INTO login_logs (user_id, action) VALUES (?, ?)', [userId, action]).catch(e => console.error(e.message));
 
-// ===== Login (កំណត់ ១០ ដងក្នុង ១៥ នាទី ក្នុងមួយ IP ការពារការទាយ Password) =====
+// បង្កើតគណនី (ប្រើក្នុង API គណនី និងពេលបង្កើតបុគ្គលិកជាមួយគណនី)។ conn = connection ឬ db
+async function createUser(conn, { username, password, role, employeeId, mustChange = true }) {
+  if (!USERNAME_RE.test(username || '')) throw httpError(400, 'Username: 3-30 characters (letters, numbers, . _ -)', 'BAD_USERNAME');
+  if (!goodPassword(password)) throw httpError(400, 'Password must be 8-72 characters', 'BAD_PASSWORD');
+  if (!['admin', 'employee'].includes(role)) throw httpError(400, 'Bad role', 'BAD_ROLE');
+  if (role === 'employee' && !employeeId) throw httpError(400, 'Choose an employee for this account', 'NEED_EMPLOYEE');
+  const [r] = await conn.query(
+    'INSERT INTO users (username, password_hash, role, employee_id, must_change_password) VALUES (?,?,?,?,?)',
+    [username, await bcrypt.hash(password, 12), role, employeeId || null, mustChange ? 1 : 0]);
+  return r.insertId;
+}
+
+// ===== Login =====
+// កំណត់ ២០ ដងក្នុង ១៥ នាទី ក្នុងមួយ IP "តែការ Login ខុស" (Login ត្រូវមិនរាប់)
+// ព្រោះបុគ្គលិកទាំងការិយាល័យអាចប្រើ Wi-Fi តែមួយ (IP តែមួយ) ហើយ Login ព្រមគ្នាពេលព្រឹក
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: 20,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many attempts. Try again in 15 minutes.' },
@@ -112,16 +141,25 @@ app.post('/api/login', loginLimiter, wrap(async (req, res) => {
 
 // ===== ទ្វារត្រួតពិនិត្យ: គ្រប់ /api ក្រៅពី /login ត្រូវ Login ហើយ =====
 // ពិនិត្យ DB រាល់ពេល ដូច្នេះបើ Admin លុបគណនី អ្នកនោះត្រូវចេញភ្លាម
+// បើគណនីត្រូវប្តូរពាក្យសម្ងាត់ (admin ទើបបង្កើត/កំណត់ឡើងវិញ) អនុញ្ញាតតែ /me, /me/password, /logout
+const MUST_CHANGE_OK = new Set(['/me', '/me/password', '/logout']);
 app.use('/api', async (req, res, next) => {
   try {
-    res.set('Cache-Control', 'no-store'); // កុំឱ្យ browser/proxy ចាំទិន្នន័យ API
     if (req.path === '/login') return next();
     const uid = req.session.userId;
     if (!uid) return res.status(401).json({ error: 'Please log in' });
-    const [rows] = await db.query('SELECT id, username, role, employee_id FROM users WHERE id = ?', [uid]);
+    const [rows] = await db.query(
+      `SELECT u.id, u.username, u.role, u.employee_id, u.must_change_password, e.name, e.name_kh
+       FROM users u LEFT JOIN employees e ON e.id = u.employee_id WHERE u.id = ?`, [uid]);
     if (!rows.length) return req.session.destroy(() => res.status(401).json({ error: 'Please log in' }));
     const u = rows[0];
-    req.user = { id: u.id, username: u.username, role: u.role, employeeId: u.employee_id, lateAfter: LATE_AFTER };
+    req.user = {
+      id: u.id, username: u.username, role: u.role, employeeId: u.employee_id,
+      name: u.name || null, nameKh: u.name_kh || null,
+      lateAfter: LATE_AFTER, mustChangePassword: !!u.must_change_password,
+    };
+    if (req.user.mustChangePassword && !MUST_CHANGE_OK.has(req.path))
+      return res.status(403).json({ error: 'Please change your password to continue.', code: 'MUST_CHANGE_PASSWORD' });
     next();
   } catch (err) {
     console.error(err);
@@ -138,11 +176,14 @@ app.get('/api/me', (req, res) => res.json(req.user));
 // ប្តូរ Password ខ្លួនឯង
 app.post('/api/me/password', wrap(async (req, res) => {
   const { current, password } = req.body;
-  if (!goodPassword(password)) return res.status(400).json({ error: 'New password must be 8-72 characters' });
+  if (!goodPassword(password)) throw httpError(400, 'New password must be 8-72 characters', 'BAD_PASSWORD');
   const [rows] = await db.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
   if (!(await bcrypt.compare(String(current || ''), rows[0].password_hash)))
-    return res.status(400).json({ error: 'Current password is wrong' });
-  await db.query('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(password, 10), req.user.id]);
+    throw httpError(400, 'Current password is wrong', 'WRONG_CURRENT');
+  if (password === current) throw httpError(400, 'New password must be different from the current one', 'SAME_PASSWORD');
+  await db.query('UPDATE users SET password_hash = ?, must_change_password = 0, password_changed_at = NOW() WHERE id = ?',
+    [await bcrypt.hash(password, 12), req.user.id]);
+  logEvent(req.user.id, 'password_change');
   res.json({ ok: true });
 }));
 
@@ -157,87 +198,61 @@ app.get('/api/users', adminOnly, wrap(async (req, res) => {
 app.post('/api/users', adminOnly, wrap(async (req, res) => {
   const { username, password, role } = req.body;
   const empId = req.body.employee_id ? Number(req.body.employee_id) : null;
-  if (!USERNAME_RE.test(username || '')) return res.status(400).json({ error: 'Username: 3-30 characters (letters, numbers, . _ -)' });
-  if (!goodPassword(password)) return res.status(400).json({ error: 'Password must be 8-72 characters' });
-  if (!['admin', 'employee'].includes(role)) return res.status(400).json({ error: 'Bad role' });
-  if (role === 'employee' && !empId) return res.status(400).json({ error: 'Choose an employee for this account' });
   if (empId) {
-    const [e] = await db.query('SELECT id FROM employees WHERE id = ? AND active = 1', [empId]);
-    if (!e.length) return res.status(400).json({ error: 'Employee not found' });
+    const [e] = await db.query('SELECT id FROM employees WHERE id = ? AND is_active = 1', [empId]);
+    if (!e.length) throw httpError(400, 'Employee not found', 'NO_EMPLOYEE');
   }
-  await db.query('INSERT INTO users (username, password_hash, role, employee_id) VALUES (?,?,?,?)',
-    [username, await bcrypt.hash(password, 10), role, empId]);
+  const id = await createUser(db, { username, password, role, employeeId: empId });
+  logEvent(id, 'created');
   res.status(201).json({ ok: true });
 }));
 
+// កំណត់ពាក្យសម្ងាត់ឡើងវិញ: ដោះសោគណនីដែរ ហើយអ្នកនោះត្រូវប្តូរក្នុងការចូលលើកក្រោយ (លើកលែងខ្លួនឯង)
 app.post('/api/users/:id/reset-password', adminOnly, wrap(async (req, res) => {
-  if (!goodPassword(req.body.password)) return res.status(400).json({ error: 'Password must be 8-72 characters' });
-  await db.query('UPDATE users SET password_hash = ? WHERE id = ?',
-    [await bcrypt.hash(req.body.password, 10), req.params.id]);
+  if (!goodPassword(req.body.password)) throw httpError(400, 'Password must be 8-72 characters', 'BAD_PASSWORD');
+  const id = Number(req.params.id);
+  const [r] = await db.query(
+    `UPDATE users SET password_hash = ?, must_change_password = ?, status = 'active', failed_attempts = 0,
+       password_changed_at = NOW() WHERE id = ?`,
+    [await bcrypt.hash(req.body.password, 12), id === req.user.id ? 0 : 1, id]);
+  if (!r.affectedRows) throw httpError(404, 'Account not found', 'NO_USER');
+  logEvent(id, 'password_change');
   res.json({ ok: true });
 }));
 
 app.delete('/api/users/:id', adminOnly, wrap(async (req, res) => {
-  if (Number(req.params.id) === req.user.id) return res.status(400).json({ error: 'You cannot delete your own account' });
+  if (Number(req.params.id) === req.user.id) throw httpError(400, 'You cannot delete your own account', 'SELF');
   const [[t]] = await db.query('SELECT role FROM users WHERE id = ?', [req.params.id]);
   const [[n]] = await db.query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'");
-  if (t && t.role === 'admin' && n.n <= 1) return res.status(400).json({ error: 'Keep at least one admin' });
+  if (t && t.role === 'admin' && n.n <= 1) throw httpError(400, 'Keep at least one admin', 'LAST_ADMIN');
   await db.query('DELETE FROM users WHERE id = ?', [req.params.id]);
   res.json({ ok: true });
 }));
 
-// ===== Attendance =====
-// "state" is worked out from the real data, in this order:
-//   check-in time -> On time (Present) or Late (by the employee's own work_schedule),
-//   then a day off (weekend / public holiday) -> Off, then approved leave -> On Leave,
-//   then marked by an admin -> Absent, otherwise -> Pending (not checked in yet)
-// Only active employees (active = 1) are listed.
-const TODAY_SQL = `
-  SELECT e.id, e.name, e.position, CURDATE() AS work_date, a.check_in, a.check_out,
-         a.check_in_method, a.check_in_dist, a.check_out_method, a.check_out_dist,
-         CASE
-           WHEN a.check_in IS NOT NULL THEN IF(${isLateSql('a', 'e')}, 'Late', 'Present')
-           WHEN ${offDaySql('CURDATE()')} THEN 'Off'
-           WHEN EXISTS (SELECT 1 FROM leave_requests l WHERE l.employee_id = e.id AND l.status = 'Approved'
-                        AND CURDATE() BETWEEN l.start_date AND l.end_date) THEN 'On Leave'
-           WHEN a.status = 'Absent' THEN 'Absent'
-           ELSE 'Pending'
-         END AS state
-  FROM employees e
-  LEFT JOIN attendance a ON a.employee_id = e.id AND a.work_date = CURDATE()
-  WHERE e.active = 1`;
-
-// Today: is it a weekend or a public holiday? (used for the dashboard banner)
-async function dayInfo() {
-  const [[d]] = await db.query('SELECT CURDATE() AS today, DAYOFWEEK(CURDATE()) AS dow');
-  const [h] = await db.query("SELECT title_en, title_kh FROM calendar_events WHERE event_date = CURDATE() AND type = 'holiday' LIMIT 1");
-  const weekend = d.dow === 1 || d.dow === 7;
-  return { today: d.today, weekend, holiday: h[0] || null, off: weekend || h.length > 0 };
-}
-
-// Admin sees everyone / Employee sees only themselves
-app.get('/api/attendance', wrap(async (req, res) => {
-  const admin = isAdmin(req);
-  const [rows] = await db.query(`${TODAY_SQL} ${admin ? '' : 'AND e.id = ?'} ORDER BY e.name`,
-    admin ? [] : [req.user.employeeId]);
+// សកម្មភាព Login ថ្មីៗ (កាត "Recent sign-in activity")
+app.get('/api/v2/activity', adminOnly, wrap(async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT l.id, l.action, l.created_at, u.username
+     FROM login_logs l JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 12`);
   res.json(rows);
 }));
 
-// The first check-in of the day stays. Checking in again after a check-out only clears the check-out.
-// Late = after the employee's own late time (see src/rules.js). On a day off nobody is "late".
+// ===== Attendance: កត់ចូល/ចេញ =====
+// ចុះចូលលើកដំបូងនៃថ្ងៃត្រូវរក្សា។ "យឺត" គណនាតាមកាលវិភាគរបស់បុគ្គលិកនោះ (src/rules.js)
 async function recordCheckIn(empId, method, dist) {
-  const lateFor = `(SELECT ${lateSql('x')} FROM employees x WHERE x.id = ?)`;
-  const off = offDaySql('CURDATE()');
+  const [[e]] = await db.query('SELECT work_schedule FROM employees WHERE id = ? AND is_active = 1', [empId]);
+  if (!e) throw httpError(404, 'Employee not found', 'NO_EMPLOYEE');
+  const limit = rules.lateThreshold(e.work_schedule); // null = មិនដែលយឺត
   await db.query(
     `INSERT INTO attendance (employee_id, work_date, check_in, status, check_in_method, check_in_dist)
-     VALUES (?, CURDATE(), CURTIME(), IF(${off}, 'Present', IF(CURTIME() > ${lateFor}, 'Late', 'Present')), ?, ?)
+     VALUES (?, CURDATE(), CURTIME(), IF(? IS NOT NULL AND CURTIME() > ?, 'Late', 'Present'), ?, ?)
      ON DUPLICATE KEY UPDATE
        check_in_method = IF(check_in IS NULL, VALUES(check_in_method), check_in_method),
        check_in_dist   = IF(check_in IS NULL, VALUES(check_in_dist), check_in_dist),
        check_in        = COALESCE(check_in, VALUES(check_in)),
-       status          = IF(${off}, 'Present', IF(check_in > ${lateFor}, 'Late', 'Present')),
+       status          = IF(? IS NOT NULL AND check_in > ?, 'Late', 'Present'),
        check_out = NULL, check_out_method = NULL, check_out_dist = NULL`,
-    [empId, empId, method, dist, empId]);
+    [empId, limit, limit, method, dist, limit, limit]);
 }
 async function recordCheckOut(empId, method, dist) {
   const [r] = await db.query(
@@ -246,14 +261,16 @@ async function recordCheckOut(empId, method, dist) {
     [method, dist, empId]);
   return r.affectedRows > 0;
 }
+const todayRecord = async empId =>
+  (await db.query('SELECT check_in, check_out FROM attendance WHERE employee_id = ? AND work_date = CURDATE()', [empId]))[0][0];
 
 // ----- Distance + QR helpers -----
 const MAX_GPS_ACCURACY_M = Number(process.env.MAX_GPS_ACCURACY_M) || 100;
 const toRad = d => (d * Math.PI) / 180;
 function distanceM(lat1, lng1, lat2, lng2) { // Haversine formula, result in meters
-  const R = 6371000, dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const Rm = 6371000, dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
+  return 2 * Rm * Math.asin(Math.sqrt(h));
 }
 const safeEqual = (a, b) => {
   const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || ''));
@@ -265,70 +282,85 @@ async function getSettings() {
   return Object.fromEntries(rows.map(r => [r.k, r.v]));
 }
 
-// ===== QR check-in: the ONLY way for employees to check in / out =====
-// Needs: (1) the current office QR token, (2) a GPS position inside the office radius.
-// Admins can still record attendance by hand (stored as "manual") for staff without a phone.
+// ===== QR check-in: វិធីតែមួយគត់សម្រាប់បុគ្គលិកចុះចូល/ចេញ =====
+// ត្រូវការ: (1) QR token បច្ចុប្បន្ន (2) GPS នៅក្នុងរង្វង់ការិយាល័យ
+// កំហុសទាំងអស់មាន "code" ដើម្បីឱ្យទំព័រ checkin.html បកប្រែជាខ្មែរបាន
 app.post('/api/attendance/scan', wrap(async (req, res) => {
-  if (!req.user.employeeId) return res.status(400).json({ error: 'This account is not linked to an employee.' });
+  if (!req.user.employeeId) throw httpError(400, 'This account is not linked to an employee.', 'NOT_LINKED');
   const { token, action } = req.body;
-  if (!['in', 'out'].includes(action)) return res.status(400).json({ error: 'Bad action' });
+  if (!['in', 'out'].includes(action)) throw httpError(400, 'Bad action', 'BAD_ACTION');
 
   const s = await getSettings();
   if (!safeEqual(token, s.qr_secret))
-    return res.status(403).json({ error: 'This QR code is not valid. Scan the current QR code at the office.' });
+    throw httpError(403, 'This QR code is not valid. Scan the current QR code at the office.', 'INVALID_QR');
   if (!s.office_lat || !s.office_lng)
-    return res.status(409).json({ error: 'The office location is not set yet. Ask an admin to set it.' });
+    throw httpError(409, 'The office location is not set yet. Ask an admin to set it.', 'OFFICE_NOT_SET');
 
   const lat = numOrNaN(req.body.lat), lng = numOrNaN(req.body.lng), acc = numOrNaN(req.body.accuracy);
   if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || !(acc >= 0))
-    return res.status(400).json({ error: 'Your location is required. Allow location access and try again.' });
+    throw httpError(400, 'Your location is required. Allow location access and try again.', 'LOCATION_REQUIRED');
   if (acc > MAX_GPS_ACCURACY_M)
-    return res.status(400).json({ error: `GPS signal is too weak (about ${Math.round(acc)} m). Move near a window or outside and try again.` });
+    throw httpError(400, `GPS signal is too weak (about ${Math.round(acc)} m). Move near a window or outside and try again.`,
+      'WEAK_GPS', { accuracy: Math.round(acc) });
 
   const dist = Math.round(distanceM(lat, lng, Number(s.office_lat), Number(s.office_lng)));
   const radius = Number(s.radius_m) || 50;
   if (dist > radius)
-    return res.status(403).json({ error: `You are about ${dist} m from the office. You must be within ${radius} m.`, distance: dist });
+    throw httpError(403, `You are about ${dist} m from the office. You must be within ${radius} m.`,
+      'TOO_FAR', { distance: dist, radius });
 
+  const empId = req.user.employeeId;
+  const before = await todayRecord(empId);
   if (action === 'in') {
-    await recordCheckIn(req.user.employeeId, 'qr', dist);
-  } else if (!(await recordCheckOut(req.user.employeeId, 'qr', dist))) {
-    return res.status(400).json({ error: 'Check in first' });
+    // ការស្កេន "ចូល" ម្តងទៀត មិនត្រូវលុបម៉ោងចេញរបស់ខ្លួនឯងទេ (admin អាចកែដោយដៃ)
+    if (before && before.check_in && before.check_out)
+      throw httpError(409, `You already checked out at ${hm(before.check_out)} today. Ask an admin if this is a mistake.`,
+        'ALREADY_OUT', { time: hm(before.check_out) });
+    if (before && before.check_in)
+      throw httpError(409, `You already checked in at ${hm(before.check_in)}.`, 'ALREADY_IN', { time: hm(before.check_in) });
+    await recordCheckIn(empId, 'qr', dist);
+  } else if (!(await recordCheckOut(empId, 'qr', dist))) {
+    throw httpError(400, 'Check in first', 'NO_CHECKIN');
   }
-  res.json({ ok: true, action, distance: dist });
+  const after = await todayRecord(empId);
+  res.json({ ok: true, action, distance: dist, time: hm(action === 'in' ? after.check_in : after.check_out) });
 }));
 
-// Plain check-in / check-out buttons: Admin only (manual record). Employees must scan the QR.
+// ប៊ូតុងចុះវត្តមានដោយដៃ: Admin ប៉ុណ្ណោះ (សម្រាប់បុគ្គលិកគ្មានទូរស័ព្ទ ឬកែកំហុស)
 const manualOnly = (req, res, next) =>
   isAdmin(req) ? next() : res.status(403).json({ error: 'Check in and out by scanning the office QR code.' });
+const empParam = req => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) throw httpError(400, 'Bad employee id', 'BAD_ID');
+  return id;
+};
 
-// Manual records only work for employees that are still on the list (active = 1)
-const activeEmployee = wrap2(async (req, res, next) => {
-  const [r] = await db.query('SELECT 1 FROM employees WHERE id = ? AND active = 1', [req.params.id]);
-  if (!r.length) return res.status(404).json({ error: 'Employee not found' });
-  next();
-});
-function wrap2(fn) { // like wrap, but for middleware (keeps the same error answers)
-  return (req, res, next) => fn(req, res, next).catch(err => { console.error(err); res.status(500).json({ error: 'Server error' }); });
-}
-
-app.post('/api/attendance/:id/check-in', manualOnly, activeEmployee, wrap(async (req, res) => {
-  await recordCheckIn(req.params.id, 'manual', null);
+app.post('/api/attendance/:id/check-in', manualOnly, wrap(async (req, res) => {
+  await recordCheckIn(empParam(req), 'manual', null);
   res.json({ ok: true });
 }));
 
-app.post('/api/attendance/:id/check-out', manualOnly, activeEmployee, wrap(async (req, res) => {
-  if (!(await recordCheckOut(req.params.id, 'manual', null))) return res.status(400).json({ error: 'Check in first' });
+app.post('/api/attendance/:id/check-out', manualOnly, wrap(async (req, res) => {
+  if (!(await recordCheckOut(empParam(req), 'manual', null))) throw httpError(400, 'Check in first', 'NO_CHECKIN');
   res.json({ ok: true });
 }));
 
-// កំណត់ Absent: Admin ប៉ុណ្ណោះ
-app.post('/api/attendance/:id/absent', adminOnly, activeEmployee, wrap(async (req, res) => {
+// កំណត់ Absent (Admin ប៉ុណ្ណោះ)
+app.post('/api/attendance/:id/absent', adminOnly, wrap(async (req, res) => {
+  const id = empParam(req);
+  const [e] = await db.query('SELECT id FROM employees WHERE id = ? AND is_active = 1', [id]);
+  if (!e.length) throw httpError(404, 'Employee not found', 'NO_EMPLOYEE');
   await db.query(
     `INSERT INTO attendance (employee_id, work_date, status) VALUES (?, CURDATE(), 'Absent')
      ON DUPLICATE KEY UPDATE check_in = NULL, check_out = NULL, status = 'Absent',
        check_in_method = NULL, check_in_dist = NULL, check_out_method = NULL, check_out_dist = NULL`,
-    [req.params.id]);
+    [id]);
+  res.json({ ok: true });
+}));
+
+// សម្អាតកំណត់ត្រាថ្ងៃនេះ (ត្រឡប់ទៅ "មិនទាន់ចុះ") ប្រើពេល admin ចុចខុស
+app.post('/api/attendance/:id/clear', adminOnly, wrap(async (req, res) => {
+  await db.query('DELETE FROM attendance WHERE employee_id = ? AND work_date = CURDATE()', [empParam(req)]);
   res.json({ ok: true });
 }));
 
@@ -353,234 +385,17 @@ app.get('/api/office', adminOnly, wrap(async (req, res) => {
 
 app.put('/api/office', adminOnly, wrap(async (req, res) => {
   const lat = numOrNaN(req.body.lat), lng = numOrNaN(req.body.lng), radius = numOrNaN(req.body.radius);
-  if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return res.status(400).json({ error: 'Enter a valid latitude and longitude' });
-  if (!(radius >= 10 && radius <= 1000)) return res.status(400).json({ error: 'Radius must be between 10 and 1000 meters' });
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) throw httpError(400, 'Enter a valid latitude and longitude', 'BAD_LOCATION');
+  if (!(radius >= 10 && radius <= 1000)) throw httpError(400, 'Radius must be between 10 and 1000 meters', 'BAD_RADIUS');
   await db.query('INSERT INTO settings (k, v) VALUES ? ON DUPLICATE KEY UPDATE v = VALUES(v)',
     [[['office_lat', String(lat)], ['office_lng', String(lng)], ['radius_m', String(Math.round(radius))]]]);
   res.json({ ok: true });
 }));
 
-// New QR token: every printed QR code with the old token stops working
+// QR token ថ្មី: QR ចាស់ទាំងអស់លែងដំណើរការ
 app.post('/api/office/qr/regenerate', adminOnly, wrap(async (req, res) => {
   await db.query("UPDATE settings SET v = ? WHERE k = 'qr_secret'", [crypto.randomBytes(24).toString('base64url')]);
   res.json({ ok: true });
-}));
-
-// ===== Employees =====
-app.get('/api/employees', wrap(async (req, res) => {
-  const admin = isAdmin(req);
-  const [rows] = await db.query(
-    `SELECT id, name, position, email FROM employees WHERE active = 1 ${admin ? '' : 'AND id = ?'} ORDER BY id`,
-    admin ? [] : [req.user.employeeId]);
-  res.json(rows);
-}));
-
-app.post('/api/employees', adminOnly, wrap(async (req, res) => {
-  const name = (req.body.name || '').trim();
-  if (!name) return res.status(400).json({ error: 'Name required' });
-  const [r] = await db.query('INSERT INTO employees (name, position, email) VALUES (?,?,?)',
-    [name, req.body.position || null, req.body.email || null]);
-  res.status(201).json({ id: r.insertId, name });
-}));
-
-// "Delete" = archive: the person disappears from every list and their login is removed,
-// but their attendance and leave history are KEPT (reports still need them).
-// To bring someone back:  UPDATE employees SET active = 1, left_date = NULL WHERE id = <id>;  then create an account again.
-app.delete('/api/employees/:id', adminOnly, wrap(async (req, res) => {
-  if (Number(req.params.id) === req.user.employeeId)
-    return res.status(400).json({ error: 'You cannot delete your own employee record' });
-  // (the person doing this is an admin and keeps their own account, so at least one admin always remains)
-  await db.query('DELETE FROM users WHERE employee_id = ?', [req.params.id]); // លុបគណនីរបស់គេ
-  const [r] = await db.query('UPDATE employees SET active = 0, left_date = CURDATE() WHERE id = ? AND active = 1', [req.params.id]);
-  if (!r.affectedRows) return res.status(404).json({ error: 'Employee not found' });
-  res.json({ ok: true });
-}));
-
-// Admin កែបានទាំងអស់ / Employee កែបានតែ Name និង Email របស់ខ្លួន (មិនអាចកែ Position)
-app.put('/api/employees/:id', wrap(async (req, res) => {
-  if (!canAct(req, req.params.id)) return res.status(403).json({ error: 'Not allowed' });
-  const name = (req.body.name || '').trim();
-  if (!name) return res.status(400).json({ error: 'Name required' });
-  if (isAdmin(req)) {
-    await db.query('UPDATE employees SET name=?, position=?, email=? WHERE id=?',
-      [name, req.body.position || null, req.body.email || null, req.params.id]);
-  } else {
-    await db.query('UPDATE employees SET name=?, email=? WHERE id=?',
-      [name, req.body.email || null, req.params.id]);
-  }
-  res.json({ ok: true });
-}));
-
-// ===== Dashboard (Admin ប៉ុណ្ណោះ) =====
-app.get('/api/dashboard', adminOnly, wrap(async (req, res) => {
-  const [rows] = await db.query(`${TODAY_SQL} ORDER BY e.name`);
-  const [[p]] = await db.query(
-    "SELECT COUNT(*) AS n FROM leave_requests l JOIN employees e ON e.id = l.employee_id AND e.active = 1 WHERE l.status = 'Pending'");
-  const counts = { Present: 0, Late: 0, 'On Leave': 0, Pending: 0, Absent: 0, Off: 0 };
-  let checkedOut = 0;
-  for (const r of rows) { counts[r.state]++; if (r.check_out) checkedOut++; }
-  const day = await dayInfo();
-  res.json({ total: rows.length, counts, checkedOut, pendingLeaves: p.n, lateAfter: LATE_AFTER, dayOff: day, rows });
-}));
-
-// ----- date helpers (work on 'YYYY-MM-DD' strings, no time zone surprises) -----
-const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
-const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
-const fmtYmd = d => d.toISOString().slice(0, 10);
-const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
-const isRealYmd = s => YMD_RE.test(s) && fmtYmd(parseYmd(s)) === s;
-const isWeekendDate = d => d.getUTCDay() === 0 || d.getUTCDay() === 6;
-
-// Last 7 WORKING days (Mon-Fri, not a public holiday): how many were on time / late
-app.get('/api/dashboard/history', adminOnly, wrap(async (req, res) => {
-  const [[t]] = await db.query('SELECT CURDATE() AS today');
-  const [hol] = await db.query(
-    "SELECT event_date FROM calendar_events WHERE type = 'holiday' AND event_date BETWEEN CURDATE() - INTERVAL 45 DAY AND CURDATE()");
-  const holidays = new Set(hol.map(h => h.event_date));
-  const days = [];
-  for (let d = parseYmd(t.today), i = 0; i < 45 && days.length < 7; i++, d = addDays(d, -1)) {
-    if (!isWeekendDate(d) && !holidays.has(fmtYmd(d))) days.unshift(fmtYmd(d));
-  }
-  const [rows] = await db.query(
-    `SELECT a.work_date, COUNT(*) AS came, SUM(CASE WHEN ${isLateSql('a', 'e')} THEN 1 ELSE 0 END) AS late
-     FROM attendance a JOIN employees e ON e.id = a.employee_id
-     WHERE a.check_in IS NOT NULL AND a.work_date BETWEEN ? AND ? GROUP BY a.work_date`,
-    [days[0], days[days.length - 1]]);
-  const byDate = new Map(rows.map(r => [r.work_date, r]));
-  const [[c]] = await db.query('SELECT COUNT(*) AS n FROM employees WHERE active = 1');
-  res.json({
-    today: t.today, employees: c.n,
-    days: days.map(date => {
-      const r = byDate.get(date), late = r ? Number(r.late) : 0, came = r ? Number(r.came) : 0;
-      return { date, ontime: came - late, late };
-    }),
-  });
-}));
-
-// ===== សប្តាហ៍នេះ: ច័ន្ទ → សៅរ៍ (ទិន្នន័យក្រាហ្វ Dashboard) =====
-app.get('/api/dashboard/week', adminOnly, wrap(async (req, res) => {
-  const [[t]] = await db.query('SELECT CURDATE() AS today');
-  const mon = addDays(parseYmd(t.today), -((parseYmd(t.today).getUTCDay() + 6) % 7));
-  const days = Array.from({ length: 6 }, (_, i) => fmtYmd(addDays(mon, i)));
-  const [hol] = await db.query(
-    "SELECT event_date FROM calendar_events WHERE type = 'holiday' AND event_date BETWEEN ? AND ?", [days[0], days[5]]);
-  const holidays = new Set(hol.map(h => h.event_date));
-  const [rows] = await db.query(
-    `SELECT a.work_date, COUNT(*) AS came, SUM(CASE WHEN ${isLateSql('a', 'e')} THEN 1 ELSE 0 END) AS late
-     FROM attendance a JOIN employees e ON e.id = a.employee_id
-     WHERE a.check_in IS NOT NULL AND a.work_date BETWEEN ? AND ? GROUP BY a.work_date`, [days[0], days[5]]);
-  const byDate = new Map(rows.map(r => [r.work_date, r]));
-  const [[c]] = await db.query('SELECT COUNT(*) AS n FROM employees WHERE active = 1');
-  res.json({
-    today: t.today, employees: c.n,
-    days: days.map(date => {
-      const r = byDate.get(date), late = r ? Number(r.late) : 0, came = r ? Number(r.came) : 0;
-      return { date, ontime: came - late, late, off: holidays.has(date) };
-    }),
-  });
-}));
-
-// ===== Public holidays / days off (Admin ប៉ុណ្ណោះ) — stored in calendar_events =====
-app.get('/api/holidays', adminOnly, wrap(async (req, res) => {
-  const [rows] = await db.query(
-    "SELECT id, event_date, title_en, title_kh FROM calendar_events WHERE type = 'holiday' ORDER BY event_date");
-  res.json(rows);
-}));
-
-app.post('/api/holidays', adminOnly, wrap(async (req, res) => {
-  const date = String(req.body.date || '');
-  if (!isRealYmd(date)) return res.status(400).json({ error: 'Choose a valid date' });
-  const clean = v => String(v || '').replace(/[<>]/g, '').trim().slice(0, 150);
-  const en = clean(req.body.title_en) || clean(req.body.title_kh) || 'Day off';
-  const kh = clean(req.body.title_kh) || en;
-  const [dup] = await db.query("SELECT id FROM calendar_events WHERE type = 'holiday' AND event_date = ?", [date]);
-  if (dup.length) return res.status(409).json({ error: 'This date is already a day off' });
-  const [r] = await db.query("INSERT INTO calendar_events (event_date, type, title_en, title_kh) VALUES (?, 'holiday', ?, ?)", [date, en, kh]);
-  res.status(201).json({ id: r.insertId });
-}));
-
-app.delete('/api/holidays/:id', adminOnly, wrap(async (req, res) => {
-  await db.query("DELETE FROM calendar_events WHERE id = ? AND type = 'holiday'", [req.params.id]);
-  res.json({ ok: true });
-}));
-
-// ===== Attendance report as a CSV file (opens in Excel; Admin ប៉ុណ្ណោះ) =====
-// One row per employee per working day: On time / Late / On leave / Absent / Not checked in.
-// Weekends and public holidays have no row (unless someone really checked in that day).
-const csvCell = v => {
-  let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop Excel from running a name like =HYPERLINK(...) as a formula
-  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-};
-app.get('/api/reports/attendance', adminOnly, wrap(async (req, res) => {
-  const from = String(req.query.from || ''), to = String(req.query.to || '');
-  if (!isRealYmd(from) || !isRealYmd(to) || from > to) return res.status(400).json({ error: 'Choose a valid date range' });
-  if ((parseYmd(to) - parseYmd(from)) / 864e5 > 366) return res.status(400).json({ error: 'Choose at most one year' });
-
-  const [[t]] = await db.query('SELECT CURDATE() AS today');
-  const [emps] = await db.query(
-    `SELECT e.id, e.name, e.name_kh, e.join_date, e.left_date, d.name_en AS dept
-     FROM employees e LEFT JOIN departments d ON d.id = e.department_id
-     WHERE e.active = 1 OR e.id IN (SELECT employee_id FROM attendance WHERE work_date BETWEEN ? AND ?)
-     ORDER BY e.id`, [from, to]);
-  const [att] = await db.query(
-    `SELECT a.employee_id, a.work_date, a.check_in, a.check_out, a.check_in_method, ${isLateSql('a', 'e')} AS late
-     FROM attendance a JOIN employees e ON e.id = a.employee_id WHERE a.work_date BETWEEN ? AND ?`, [from, to]);
-  const [lv] = await db.query(
-    "SELECT employee_id, start_date, end_date FROM leave_requests WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?", [to, from]);
-  const [hol] = await db.query("SELECT event_date FROM calendar_events WHERE type = 'holiday' AND event_date BETWEEN ? AND ?", [from, to]);
-
-  const attBy = new Map(att.map(a => [a.employee_id + '|' + a.work_date, a]));
-  const holidays = new Set(hol.map(h => h.event_date));
-  const leaveBy = new Map();
-  for (const l of lv) { if (!leaveBy.has(l.employee_id)) leaveBy.set(l.employee_id, []); leaveBy.get(l.employee_id).push(l); }
-  const hm = v => (v ? String(v).slice(0, 5) : '');
-
-  const lines = [['Date', 'Employee ID', 'Name', 'Name (Khmer)', 'Department', 'Check-in', 'Check-out', 'Status', 'Method']];
-  for (let d = parseYmd(from); fmtYmd(d) <= to; d = addDays(d, 1)) {
-    const date = fmtYmd(d), dayOff = isWeekendDate(d) || holidays.has(date);
-    for (const e of emps) {
-      const a = attBy.get(e.id + '|' + date);
-      let status;
-      if (a && a.check_in) status = Number(a.late) ? 'Late' : 'On time';
-      else if (dayOff || date > t.today) continue;
-      else if (e.join_date && date < e.join_date) continue;
-      else if (e.left_date && date > e.left_date) continue;
-      else if ((leaveBy.get(e.id) || []).some(l => l.start_date <= date && l.end_date >= date)) status = 'On leave';
-      else status = date === t.today ? 'Not checked in' : 'Absent';
-      lines.push([date, 'ST-' + String(e.id).padStart(4, '0'), e.name, e.name_kh, e.dept,
-        a ? hm(a.check_in) : '', a ? hm(a.check_out) : '', status, a ? a.check_in_method || '' : '']);
-    }
-  }
-  if (req.query.format === 'xlsx') { // Excel ពិត: ទទឹងជួរត្រឹមត្រូវ កាលបរិច្ឆេទជាថ្ងៃខែពិត មិនបាត់ជា ########
-    let ExcelJS;
-    try { ExcelJS = require('exceljs'); } catch (e) {
-      return res.status(501).json({ error: 'Excel export needs one more package. Run: npm install exceljs  then restart the server.' });
-    }
-    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Attendance', { views: [{ state: 'frozen', ySplit: 1 }] });
-    ws.columns = [17, 12, 24, 24, 20, 11, 11, 16, 10].map(width => ({ width }));
-    const fills = { Late: 'FFFDF1D3', Absent: 'FFFDE8E8', 'Not checked in': 'FFFDE8E8', 'On leave': 'FFE7EDF5' };
-    const head = ws.addRow(lines[0]);
-    head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    head.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F1B2D' } }; });
-    for (const r of lines.slice(1)) {
-      const row = ws.addRow([parseYmd(r[0]), ...r.slice(1)]);
-      row.getCell(1).numFmt = 'ddd dd mmm yyyy';
-      if (fills[r[7]]) row.getCell(8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fills[r[7]] } };
-    }
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 9 } };
-    res.set({
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="attendance_${from}_to_${to}.xlsx"`,
-    });
-    await wb.xlsx.write(res);
-    return res.end();
-  }
-  res.set({
-    'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': `attachment; filename="attendance_${from}_to_${to}.csv"`,
-  });
-  res.send('\ufeff' + lines.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n'); // BOM so Excel reads Khmer correctly
 }));
 
 // ===== Leaves =====
@@ -588,7 +403,7 @@ app.get('/api/leaves', wrap(async (req, res) => {
   const admin = isAdmin(req);
   const [rows] = await db.query(
     `SELECT l.id, l.employee_id, e.name, l.leave_type, l.start_date, l.end_date, l.reason, l.status
-     FROM leave_requests l JOIN employees e ON e.id=l.employee_id AND e.active = 1
+     FROM leave_requests l JOIN employees e ON e.id=l.employee_id
      ${admin ? '' : 'WHERE l.employee_id = ?'} ORDER BY l.id DESC`,
     admin ? [] : [req.user.employeeId]);
   res.json(rows);
@@ -598,47 +413,89 @@ app.get('/api/leaves', wrap(async (req, res) => {
 app.post('/api/leaves', wrap(async (req, res) => {
   const b = req.body;
   const empId = isAdmin(req) ? Number(b.employee_id) : req.user.employeeId;
-  if (!empId || !b.start_date || !b.end_date) return res.status(400).json({ error: 'Fill all fields' });
-  if (!isRealYmd(String(b.start_date)) || !isRealYmd(String(b.end_date))) return res.status(400).json({ error: 'Choose valid dates' });
-  if (b.end_date < b.start_date) return res.status(400).json({ error: 'End date is before start date' });
-  const [who] = await db.query('SELECT 1 FROM employees WHERE id = ? AND active = 1', [empId]);
-  if (!who.length) return res.status(400).json({ error: 'Employee not found' });
-  if (b.leave_type && !LEAVE_TYPES.includes(b.leave_type)) return res.status(400).json({ error: 'Bad leave type' });
+  if (!empId || !b.start_date || !b.end_date) throw httpError(400, 'Fill all fields', 'MISSING');
+  if (!R.validDate(b.start_date) || !R.validDate(b.end_date)) throw httpError(400, 'Check the dates', 'BAD_DATE');
+  if (b.end_date < b.start_date) throw httpError(400, 'End date is before start date', 'BAD_RANGE');
+  if (R.addDays(b.start_date, 366) < b.end_date) throw httpError(400, 'A leave request can be at most one year', 'TOO_LONG');
+  const type = b.leave_type || 'Annual';
+  if (!LEAVE_TYPES.includes(type)) throw httpError(400, 'Bad leave type', 'BAD_TYPE');
+  const reason = String(b.reason || '').replace(/[<>]/g, '').trim().slice(0, 255) || null;
+  const [emp] = await db.query('SELECT id FROM employees WHERE id = ? AND is_active = 1', [empId]);
+  if (!emp.length) throw httpError(400, 'Employee not found', 'NO_EMPLOYEE');
   const [clash] = await db.query(
     "SELECT 1 FROM leave_requests WHERE employee_id = ? AND status <> 'Rejected' AND start_date <= ? AND end_date >= ? LIMIT 1",
     [empId, b.end_date, b.start_date]);
-  if (clash.length) return res.status(409).json({ error: 'These dates overlap another leave request' });
+  if (clash.length) throw httpError(409, 'These dates overlap another leave request', 'OVERLAP');
   await db.query(
     'INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, reason) VALUES (?,?,?,?,?)',
-    [empId, b.leave_type || 'Annual', b.start_date, b.end_date, b.reason || null]);
+    [empId, type, b.start_date, b.end_date, reason]);
   res.status(201).json({ ok: true });
 }));
 
 // Approve / Reject: Admin ប៉ុណ្ណោះ
 app.post('/api/leaves/:id/:action', adminOnly, wrap(async (req, res) => {
   const st = { approve: 'Approved', reject: 'Rejected' }[req.params.action];
-  if (!st) return res.status(400).json({ error: 'Bad action' });
+  if (!st) throw httpError(400, 'Bad action', 'BAD_ACTION');
   const [r] = await db.query("UPDATE leave_requests SET status=? WHERE id=? AND status='Pending'", [st, req.params.id]);
-  if (!r.affectedRows) return res.status(409).json({ error: 'This request was already decided' });
+  if (!r.affectedRows) throw httpError(409, 'This request was already decided', 'DECIDED');
   res.json({ ok: true });
 }));
 
-// ===== Database upgrade (runs on every start, safe to repeat) =====
-// Adds missing tables / columns / indexes so an older database keeps working, and a random QR token.
-const FIXED_HOLIDAYS = [ // the same fixed-date holidays the calendar always showed; admins can add/remove more
-  ['01-01', 'International New Year', 'ទិវាចូលឆ្នាំសកល'], ['01-07', 'Victory over Genocide Day', 'ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍'],
-  ['03-08', "International Women's Day", 'ទិវាអន្តរជាតិនារី'], ['04-14', 'Khmer New Year', 'ពិធីបុណ្យចូលឆ្នាំថ្មី'],
-  ['04-15', 'Khmer New Year', 'ពិធីបុណ្យចូលឆ្នាំថ្មី'], ['04-16', 'Khmer New Year', 'ពិធីបុណ្យចូលឆ្នាំថ្មី'],
-  ['05-01', 'International Labour Day', 'ទិវាពលកម្មអន្តរជាតិ'], ['10-29', 'Coronation Day', 'ព្រះរាជពិធីគ្រងព្រះបរមរាជសម្បត្តិ'],
-  ['11-09', 'Independence Day', 'ទិវាបុណ្យឯករាជ្យជាតិ'],
-];
-async function addColumn(table, name, def) {
-  const [c] = await db.query(
-    'SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [table, name]);
-  if (!c.length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`); // table/name/def are fixed strings above, never user input
+// បោះបង់/លុបសំណើ: បុគ្គលិកលុបបានតែសំណើរបស់ខ្លួនដែលនៅ "Pending"។ Admin លុបបានគ្រប់ស្ថានភាព (ដើម្បីកែកំហុស)
+app.delete('/api/leaves/:id', wrap(async (req, res) => {
+  const [[l]] = await db.query('SELECT employee_id, status FROM leave_requests WHERE id = ?', [req.params.id]);
+  if (!l) throw httpError(404, 'Request not found', 'NOT_FOUND');
+  if (!isAdmin(req)) {
+    if (l.employee_id !== req.user.employeeId) throw httpError(403, 'Not allowed', 'FORBIDDEN');
+    if (l.status !== 'Pending') throw httpError(409, 'Only pending requests can be cancelled', 'DECIDED');
+  }
+  await db.query('DELETE FROM leave_requests WHERE id = ?', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ===== បុគ្គលិក (v1: តែអានបញ្ជី) — ការបន្ថែម/កែ/លុប នៅ src/employees.js =====
+app.get('/api/employees', wrap(async (req, res) => {
+  const admin = isAdmin(req);
+  const [rows] = await db.query(
+    `SELECT id, name, position, email FROM employees WHERE is_active = 1 ${admin ? '' : 'AND id = ?'} ORDER BY id`,
+    admin ? [] : [req.user.employeeId]);
+  res.json(rows);
+}));
+
+// ===== ផ្នែកដាច់ដោយឡែក =====
+const ctx = { wrap, adminOnly, isAdmin, canAct, rules, httpError, today, createUser, logEvent, dropPhoto, LATE_AFTER, USERNAME_RE, goodPassword };
+const calendar = require('./src/calendar')(app, db, ctx);
+ctx.holidayMap = calendar.holidayMap;
+Object.assign(ctx, require('./src/reports')(app, db, ctx)); // dayRows, monthReport
+require('./src/employees')(app, db, ctx);
+require('./src/photo')(app, db, ctx);
+
+// API មិនស្គាល់ និងកំហុសទូទៅ ឆ្លើយជា JSON
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Bad request' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'File too large' });
+  console.error(err);
+  res.status(500).json({ error: 'Server error' });
+});
+
+// ===== Database upgrade (run រាល់ពេល start, ដំណើរការម្តងទៀតមិនបង្កគ្រោះថ្នាក់) =====
+// បន្ថែម table/column/index ដែលខ្វះ ដូច្នេះ database ចាស់ឡើង version ថ្មីដោយស្វ័យប្រវត្តិ (គ្មានទិន្នន័យបាត់)
+async function hasColumn(table, col) {
+  const [r] = await db.query(
+    'SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [table, col]);
+  return r.length > 0;
+}
+async function hasIndex(table, name) {
+  const [r] = await db.query(
+    'SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?', [table, name]);
+  return r.length > 0;
+}
+async function ensureColumn(table, col, def) {
+  if (!(await hasColumn(table, col))) await db.query(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
 async function migrate() {
-  await db.query(`CREATE TABLE IF NOT EXISTS settings (k VARCHAR(40) PRIMARY KEY, v VARCHAR(255) NOT NULL)`);
+  await db.query('CREATE TABLE IF NOT EXISTS settings (k VARCHAR(40) PRIMARY KEY, v VARCHAR(255) NOT NULL)');
   await db.query(`CREATE TABLE IF NOT EXISTS calendar_events (
     id INT AUTO_INCREMENT PRIMARY KEY, event_date DATE NOT NULL, event_time TIME,
     type ENUM('event','holiday') NOT NULL DEFAULT 'event', title_en VARCHAR(150) NOT NULL, title_kh VARCHAR(150),
@@ -646,27 +503,17 @@ async function migrate() {
   for (const [name, def] of Object.entries({
     check_in_method: 'VARCHAR(10) NULL', check_in_dist: 'SMALLINT NULL',
     check_out_method: 'VARCHAR(10) NULL', check_out_dist: 'SMALLINT NULL',
-  })) await addColumn('attendance', name, def);
-  await addColumn('employees', 'active', 'TINYINT(1) NOT NULL DEFAULT 1');
-  await addColumn('employees', 'left_date', 'DATE NULL');
-  const [ix] = await db.query(
-    "SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'attendance' AND INDEX_NAME = 'idx_att_date'");
-  if (!ix.length) await db.query('CREATE INDEX idx_att_date ON attendance (work_date)'); // faster reports as history grows
+  })) await ensureColumn('attendance', name, def);
+  await ensureColumn('employees', 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1'); // លុបបែប "ឈប់ធ្វើការ" រក្សាប្រវត្តិ
+  await ensureColumn('employees', 'left_date', 'DATE NULL');
+  await ensureColumn('users', 'must_change_password', 'BOOLEAN NOT NULL DEFAULT FALSE');
+  await ensureColumn('users', 'password_changed_at', 'DATETIME NULL');
+  if (!(await hasIndex('attendance', 'idx_att_date'))) await db.query('ALTER TABLE attendance ADD INDEX idx_att_date (work_date)');
   await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('radius_m', '50')");
   await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('qr_secret', ?)", [crypto.randomBytes(24).toString('base64url')]);
-  // Fill the holiday list once per year (this year + next). After that the admin owns the list.
-  const [[now]] = await db.query('SELECT YEAR(CURDATE()) AS y');
-  for (const y of [now.y, now.y + 1]) {
-    const [r] = await db.query('INSERT IGNORE INTO settings (k, v) VALUES (?, ?)', ['holidays_seeded_' + y, '1']);
-    if (!r.affectedRows) continue;
-    const [have] = await db.query("SELECT 1 FROM calendar_events WHERE type = 'holiday' AND YEAR(event_date) = ? LIMIT 1", [y]);
-    if (have.length) continue;
-    await db.query("INSERT INTO calendar_events (event_date, type, title_en, title_kh) VALUES ?",
-      [FIXED_HOLIDAYS.map(([md, en, kh]) => [`${y}-${md}`, 'holiday', en, kh])]);
-  }
+  await calendar.seedHolidays();
 }
-require('./src/employees')(app, db, { wrap, adminOnly, rules });
-require('./src/photo')(app, db, { wrap, adminOnly });
+
 const port = process.env.PORT || 3000;
 migrate()
   .then(() => app.listen(port, () => console.log(`Running at http://localhost:${port}`)))

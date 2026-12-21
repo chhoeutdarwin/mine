@@ -1,12 +1,15 @@
 {
   "name": "staff-tracker",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Employee Attendance & HR Management System (QR + GPS check-in, leave, teams)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "create-admin": "node scripts/create-admin.js",
-    "reset-admin": "node scripts/reset-admin.js"
+    "reset-admin": "node scripts/reset-admin.js",
+    "test": "node --test test/rules.test.js",
+    "swap-employee-id": "node scripts/swap-employee-id.js",
+    "test:api": "node test/api.integration.js"
   },
   "license": "ISC",
   "engines": {
@@ -15,15 +18,11 @@
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.8",
-    "exceljs": "^4.4.0",
     "express": "^5.1.0",
     "express-mysql-session": "^3.0.3",
     "express-rate-limit": "^8.1.0",
     "express-session": "^1.18.2",
-    "mysql2": "^3.27.0",
+    "mysql2": "^3.15.0",
     "qrcode": "^1.5.4"
-  },
-  "overrides": {
-    "mysql2": "$mysql2"
   }
 }

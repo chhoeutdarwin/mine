@@ -1,4 +1,5 @@
 -- Staff Tracker: ដំឡើង database ថ្មី (run តែម្តងលើ database ទទេ)
+SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS mytrackerapp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE mytrackerapp;
 CREATE TABLE departments (id INT AUTO_INCREMENT PRIMARY KEY, name_en VARCHAR(100) NOT NULL UNIQUE, name_kh VARCHAR(100) NOT NULL);
@@ -10,8 +11,8 @@ CREATE TABLE employees (
   department_id INT, manager_id INT, join_date DATE,
   employment_type ENUM('Full-time','Part-time','Contract','Intern') DEFAULT 'Full-time',
   work_schedule VARCHAR(20) DEFAULT '08:00-17:00', photo_path VARCHAR(255),
+  is_active TINYINT(1) NOT NULL DEFAULT 1, left_date DATE,
   emergency_name VARCHAR(100), emergency_relation VARCHAR(30), emergency_phone VARCHAR(20),
-  active TINYINT(1) NOT NULL DEFAULT 1, left_date DATE, -- active=0: ដកចេញពីបញ្ជី តែរក្សាប្រវត្តិវត្តមាន/ច្បាប់
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (department_id) REFERENCES departments(id) ON DELETE SET NULL,
   FOREIGN KEY (manager_id) REFERENCES employees(id) ON DELETE SET NULL);

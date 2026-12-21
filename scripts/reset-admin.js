@@ -15,6 +15,7 @@ const bcrypt = require('bcryptjs');
 
   const db = await mysql.createConnection({
     host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT) || 3306,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
@@ -26,11 +27,13 @@ const bcrypt = require('bcryptjs');
     if (!password || password.length < 8 || password.length > 72) throw new Error('Password must be 8-72 characters');
 
     const hash = await bcrypt.hash(password, 12);
-    const [r] = await db.query('UPDATE users SET password_hash = ? WHERE username = ?', [hash, username]);
+    // ដោះសោគណនីដែរ (បើ Boss ត្រូវចាក់សោ) ហើយមិនបង្ខំឱ្យប្តូរពាក្យសម្ងាត់
+    const [r] = await db.query("UPDATE users SET password_hash = ?, status = 'active', failed_attempts = 0, must_change_password = 0 WHERE username = ?", [hash, username]);
     if (r.affectedRows) {
-      console.log(`Password updated for "${username}".`);
+      console.log(`Password updated and account unlocked for "${username}".`);
     } else {
-      await db.query('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)', [username, hash, 'admin']);
+      const [e] = await db.query('INSERT INTO employees (name) VALUES (?)', [username]);
+      await db.query('INSERT INTO users (username, password_hash, role, employee_id) VALUES (?, ?, ?, ?)', [username, hash, 'admin', e.insertId]);
       console.log(`Created new admin "${username}".`);
     }
   }

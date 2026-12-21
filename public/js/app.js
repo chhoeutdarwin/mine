@@ -1,0 +1,789 @@
+"use strict";
+/* =====================================================================
+   Staff Tracker — public/js/app.js  (admin screen, index.html)
+   ឯកសារតែមួយ ជំនួស live.js + teams.js + script ក្នុង index.html ពីមុន។ អត្ថបទ/ភាសា: public/js/i18n.js
+   ផ្នែក: 1 ឧបករណ៍ · 2 ទិន្នន័យ · 3 ភាសា/ស្បែក · 4 route · 5 modal · 6 dashboard · 7 ប្រតិទិន
+          8 បុគ្គលិក · 9 បន្ថែម/កែបុគ្គលិក · 10 ក្រុម · 11 វត្តមាន · 12 ច្បាប់ · 13 គណនី
+          14 QR ការិយាល័យ · 15 Profile/រូបថត · 16 ការភ្ជាប់ប៊ូតុង · 17 ទាញទិន្នន័យ/ចាប់ផ្តើម
+   ===================================================================== */
+
+/* ---------- 1. ឧបករណ៍ ---------- */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
+};
+// st_lang/st_theme ប្រើរួមគ្នាគ្រប់ទំព័រ (login, checkin, me, index); ទទួលសោចាស់ st-lang ដែរ
+let lang = (store.get('st_lang') || store.get('st-lang')) === 'km' ? 'km' : 'en';
+const t = (k, v) => { let s = (T[lang][k] ?? T.en[k] ?? k); if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
+const L = (en, km) => (lang === 'km' ? km : en);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const ico = (id, c = 'ico sm') => `<svg class="${c}"><use href="#i-${id}"/></svg>`;
+const pad = n => String(n).padStart(2, '0');
+const code = id => 'ST-' + String(id).padStart(4, '0');
+const hm5 = s => (s ? String(s).slice(0, 5) : '—');
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+function toast(key, raw, bad) {
+  const w = $('#toasts'), n = el('div', 'toast' + (bad ? ' err' : ''), ico(bad ? 'alert' : 'check', 'ico') + '<span></span>');
+  $('span', n).textContent = raw || t(key);
+  w.appendChild(n);
+  setTimeout(() => n.remove(), bad ? 5000 : 3200);
+}
+
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { location.replace('/login.html'); throw new Error('login'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || 'Error ' + r.status); e.code = data.code; e.status = r.status; throw e; }
+  return data;
+}
+const fail = e => {
+  if (e.message === 'login') return;
+  if (e.code === 'MUST_CHANGE_PASSWORD') return needPassword();
+  toast('', e.message, true);
+};
+const randomPw = () => { const c = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', a = new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a, n => c[n % c.length]).join(''); };
+
+// កាត់ CSV: ដាក់ ' ពីមុខតម្លៃដែលចាប់ផ្តើមដោយ = + - @ ការពារ formula injection ក្នុង Excel
+const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+function saveCsv(name, head, rows) {
+  const u = URL.createObjectURL(new Blob(['\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+  const a = el('a'); a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u);
+}
+// កំណត់អត្ថបទដែលផ្លាស់ប្តូរតាមទិន្នន័យ (ទាំងពីរភាសា) ហើយធ្វើបច្ចុប្បន្នភាព node ភ្លាម
+function setDyn(key, en, km) {
+  T.en[key] = en; T.km[key] = km;
+  $$(`[data-i18n="${key}"]`).forEach(n => { n.textContent = t(key); });
+}
+
+/* ---------- 2. ទិន្នន័យ ---------- */
+const E = [];            // បុគ្គលិកសម្រាប់បង្ហាញ (view-model)
+const RAW = new Map();   // 'ST-0001' => ជួរពេញពី server
+let me = {}, dash = null, leaves = [], users = [], office = {}, summary = null, cal = [], activity = [], former = [];
+let photos = new Map(), formPhoto = null, pendingPhoto = null, photoTarget = 'profile';
+let attDate = '', dayData = null, report = null, reportMonth = '';
+let leaveFilter = 'all', empF = 'all', empQ = '', deptF = '', accF = 'all', accQ = '';
+let editId = null, resetId = null, stopped = false;
+const STATE = { Present: 'ok', Late: 'late', 'On Leave': 'leave', Absent: 'absent', Pending: 'pending', 'Day Off': 'off' };
+const TYPES = ['Full-time', 'Part-time', 'Contract', 'Intern'], SCHED = ['08:00-17:00', '09:00-18:00', 'Shift'], REL = ['Parent', 'Spouse', 'Sibling', 'Other'];
+const nameOf = e => (lang === 'km' ? e.kh : e.en), subOf = e => (lang === 'km' ? e.en : e.kh);
+const av = (e, big) => `<span class="av ${big ? 'lg ' : ''}${e.c}">${esc((nameOf(e) || '?').trim().charAt(0))}</span>`;
+const person = e => `<div class="person">${av(e)}<div style="min-width:0"><b>${esc(nameOf(e))}</b><small>${esc(subOf(e))}</small></div></div>`;
+const chip = s => `<span class="chip ${s}">${t('st_' + s)}</span>`;
+const leaveName = x => t('lv' + x);
+
+function vmFromRow(r) { // បុគ្គលិកក្នុង E ឬបង្កើតថ្មីពីជួរវត្តមាន (អតីតបុគ្គលិកក្នុងប្រវត្តិ)
+  return E.find(e => e.num === r.id) || { id: code(r.id), num: r.id, kh: r.name_kh || r.name, en: r.name, c: 'c' + (1 + r.id % 6) };
+}
+
+/* ---------- 3. ភាសា និងស្បែក ---------- */
+function applyLang() {
+  document.documentElement.lang = lang === 'km' ? 'km' : 'en';
+  $$('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+  $$('[data-ph]').forEach(n => { n.placeholder = t(n.dataset.ph); });
+  $$('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  renderAll();
+}
+function setTheme(th) {
+  if (th) document.documentElement.setAttribute('data-theme', th);
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+    (!document.documentElement.hasAttribute('data-theme') && matchMedia('(prefers-color-scheme:dark)').matches);
+  $('#themeBtn use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+  return dark;
+}
+
+/* ---------- 4. route ---------- */
+const VIEWS = ['dashboard', 'attendance', 'leave', 'team', 'teams', 'add', 'accounts', 'qr', 'profile'];
+const NAVMAP = { add: 'team' };
+function showView(v, keep) {
+  if (!VIEWS.includes(v)) v = 'dashboard';
+  if (stopped) v = 'profile';
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  const nav = NAVMAP[v] || v;
+  $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.go === nav));
+  $$('#bnav button').forEach(b => b.classList.toggle('on', b.dataset.go === nav));
+  $('#pageTitle').textContent = t('t_' + v); $('#pageSub').textContent = t('s_' + v);
+  document.body.classList.remove('nav-open');
+  if (v === 'add' && !editId && !$('#f-pw').value) resetForm(); // បើកតាម URL/ប៊ូតុងផ្សេង => ត្រូវមានពាក្យសម្ងាត់បណ្តោះអាសន្ន
+  if (!keep) window.scrollTo(0, 0);
+}
+function go(v) { if (location.hash !== '#' + v) location.hash = v; else showView(v); }
+function route() { showView((location.hash || '#dashboard').slice(1)); }
+
+/* ---------- 5. modal ---------- */
+let lastFocus = null, askDone = null;
+function openM(id) { lastFocus = document.activeElement; const m = $('#' + id); m.classList.add('on'); (m.querySelector('input:not([hidden]),select,button.btn'))?.focus(); }
+function closeM() {
+  $$('.scrim.on').forEach(m => m.classList.remove('on'));
+  lastFocus?.focus?.();
+  if (askDone) { const r = askDone; askDone = null; r(false); }
+}
+// សួរបញ្ជាក់ក្នុង modal ស្អាត (ជំនួស confirm() ធម្មតា) => Promise<boolean>
+function ask(title, text, okLabel) {
+  return new Promise(res => {
+    $('#md-t').textContent = title; $('#delTxt').textContent = text; $('#delOk').textContent = okLabel;
+    askDone = res; openM('m-del');
+  });
+}
+function showCred(user, pw) {
+  $('#credBox').textContent = `${L('Username', 'ឈ្មោះអ្នកប្រើ')}: ${user}\n${L('Password', 'ពាក្យសម្ងាត់')}: ${pw}\n${L('Link', 'តំណ')}: ${location.origin}`;
+  $('#credBox').style.whiteSpace = 'pre-wrap';
+  openM('m-cred');
+}
+
+/* ---------- 6. Dashboard ---------- */
+function renderDash() {
+  const now = new Date(), h = now.getHours(), g = h < 12 ? 'greetM' : h < 18 ? 'greetA' : 'greetE';
+  const who = me.name || me.username || '';
+  $('#greet').textContent = t(g) + (who ? ', ' + (lang === 'km' ? me.nameKh || who : who) : '');
+  let line = fmtDate(now);
+  if (dash && dash.dayOff) line += ' · ' + (dash.dayOff.name ? (lang === 'km' ? dash.dayOff.name.kh : dash.dayOff.name.en) : t(dash.dayOff.reason === 'holiday' ? 'dayHoliday' : 'dayWeekend'));
+  $('#todayLine').textContent = line;
+  if (!dash) return;
+
+  // ស្ថិតិ
+  const c = dash.counts, total = dash.total, pct = n => (total ? Math.round(n / total * 100) : 0);
+  const vals = [c.Present, c.Late, c['On Leave'], c.Pending + c.Absent];
+  $$('#v-dashboard .stats .stat').forEach((card, i) => {
+    $('.num b', card).textContent = vals[i];
+    const m = $('.meter i', card); if (m) m.style.width = pct(vals[i]) + '%';
+  });
+  $('#v-dashboard .stats .stat .num span.tnum').textContent = '/ ' + total;
+  const hmm = String(dash.lateAfter).slice(0, 5);
+  setDyn('sLateU', 'after ' + hmm, 'ក្រោយម៉ោង ' + hmm);
+  setDyn('schedHelp', `On time up to ${dash.lateAfter} (08:00 shift; other schedules keep the same grace). One second later counts as late.`,
+    `ទាន់ពេលដល់ម៉ោង ${dash.lateAfter} (វេន 08:00; កាលវិភាគផ្សេងមានពេលអនុគ្រោះដូចគ្នា)។ យឺតមួយវិនាទីក៏ត្រូវកត់ថាយឺត។`);
+  setDyn('sPresentF', `${pct(c.Present)}% of the team checked in on time`, `${pct(c.Present)}% នៃបុគ្គលិកបានមកទាន់ពេល`);
+  setDyn('sLateF', `${pct(c.Late)}% of the team checked in late`, `${pct(c.Late)}% នៃបុគ្គលិកបានមកយឺត`);
+  setDyn('sLeaveF', `${dash.pendingLeaves} request(s) waiting for approval`, `មានសំណើរង់ចាំអនុម័ត ${dash.pendingLeaves}`);
+  setDyn('sAbsentF', dash.dayOff ? 'Today is a day off' : 'Have not checked in yet today', dash.dayOff ? 'ថ្ងៃនេះជាថ្ងៃឈប់' : 'មិនទាន់ចុះវត្តមានថ្ងៃនេះ');
+
+  drawBars();
+  // ថ្ងៃនេះ: បង្ហាញតែអ្នកដែលបានចុះវត្តមាន អ្នកចុះចុងក្រោយនៅលើគេ
+  const rows = E.filter(e => e.i !== '—').sort((a, b) => b.i.localeCompare(a.i)).slice(0, 8);
+  $('#todayRows').innerHTML = rows.map(e => `<tr><td>${person(e)}</td><td>${t('d' + e.d)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${chip(e.s)}</td></tr>`).join('')
+    || `<tr><td colspan="5" class="hint" style="text-align:center;padding:22px 12px">${t('noCheckin')}</td></tr>`;
+  $('#liveCount').textContent = t('live', { n: E.filter(e => e.i !== '—').length });
+  renderLeaveList();
+}
+function drawBars() {
+  const wk = dash.week || [], tot = Math.max(1, dash.total);
+  $('#bars').innerHTML = wk.map(d => `<div class="bar${d.date === dash.today ? ' today' : ''}" title="${d.date}: ${d.onTime} / ${d.late}"><i class="b" style="height:${d.late / tot * 100}%"></i><i class="a has-b" style="height:${d.onTime / tot * 100}%"></i></div>`).join('');
+  $('#barx').innerHTML = wk.map(d => `<span class="${d.date === dash.today ? 'today' : ''}">${t('dow')[(new Date(d.date + 'T00:00:00').getDay() + 6) % 7]}</span>`).join('');
+}
+function renderLeaveList() {
+  const p = leaves.filter(l => l.status === 'Pending');
+  $('#leaveList').innerHTML = p.map(l => {
+    const e = E.find(x => x.num === l.employee_id) || { kh: l.name, en: l.name, c: 'c1', id: '' };
+    return `<div class="it">${av(e)}<div class="person" style="display:block;min-width:0"><b style="display:block">${esc(nameOf(e))}</b><small style="color:var(--muted);font-size:12.5px">${leaveName(l.leave_type)} · ${l.start_date} → ${l.end_date}</small></div>
+      <div class="row-act" style="margin-left:auto"><button class="mini del" data-x="reject" data-id="${l.id}" aria-label="${t('reject')}" title="${t('reject')}">${ico('x')}</button><button class="mini" data-x="approve" data-id="${l.id}" aria-label="${t('approve')}" title="${t('approve')}" style="color:var(--accent-ink)">${ico('check')}</button></div></div>`;
+  }).join('') || '<div class="it empty">—</div>';
+  const n = p.length;
+  $('#pendChip').textContent = n;
+  const c = $('#nav .count'); c.textContent = n; c.hidden = !n;
+  $('#bellBtn .dot').hidden = !n;
+}
+function fmtDate(d) {
+  const di = (d.getDay() + 6) % 7;
+  return lang === 'km' ? `${T.km.dowFull[di]} ទី${d.getDate()} ខែ${T.km.months[d.getMonth()]} ឆ្នាំ${d.getFullYear()}`
+    : `${T.en.dowFull[di]}, ${d.getDate()} ${T.en.months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/* ---------- 7. ប្រតិទិន (ថ្ងៃបុណ្យ/ព្រឹត្តិការណ៍ មកពី database) ---------- */
+let cy = new Date().getFullYear(), cm = new Date().getMonth(), sel = new Date();
+function eventsFor(y, m, d) {
+  const k = `${y}-${pad(m + 1)}-${pad(d)}`, out = [];
+  cal.filter(e => e.date === k).forEach(e => out.push({
+    t: e.type === 'holiday' ? 'h' : 'e', title: lang === 'km' ? (e.title_kh || e.title_en) : e.title_en,
+    time: e.time ? hm5(e.time) : '', id: e.id,
+  }));
+  const n = leaves.filter(l => l.status === 'Approved' && l.start_date <= k && k <= l.end_date).length;
+  if (n) out.push({ t: 'l', title: t('lvOn', { n }), time: '' });
+  return out;
+}
+function renderCal() {
+  const NOW = new Date();
+  $('#calTitle').textContent = `${lang === 'km' ? T.km.months[cm] : T.en.months[cm]} ${cy}`;
+  const g = $('#calGrid'); g.innerHTML = '';
+  t('dow').forEach((d, i) => g.appendChild(el('div', 'dow' + (i > 4 ? ' we' : ''), d)));
+  const first = new Date(cy, cm, 1), lead = (first.getDay() + 6) % 7, dim = new Date(cy, cm + 1, 0).getDate(), prevDim = new Date(cy, cm, 0).getDate();
+  for (let i = 0; i < 42; i++) {
+    let day, mm = cm, yy = cy, out = false;
+    if (i < lead) { day = prevDim - lead + i + 1; mm = cm - 1; out = true; } else if (i >= lead + dim) { day = i - lead - dim + 1; mm = cm + 1; out = true; } else day = i - lead + 1;
+    const dt = new Date(yy, mm, day), ev = eventsFor(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    const b = el('button', 'day' + (out ? ' out' : '') + ((i % 7) > 4 ? ' we' : '') + (sameDay(dt, NOW) ? ' today' : '') + (sameDay(dt, sel) ? ' sel' : ''));
+    b.type = 'button'; b.setAttribute('aria-label', fmtDate(dt));
+    b.innerHTML = `${day}` + (ev.length && !out ? `<span class="dots">${ev.slice(0, 3).map(x => `<i class="${x.t === 'h' ? 'h' : x.t === 'l' ? 'l' : ''}"></i>`).join('')}</span>` : '');
+    b.onclick = () => { sel = dt; if (out) { cy = dt.getFullYear(); cm = dt.getMonth(); } renderCal(); };
+    g.appendChild(b);
+  }
+  const ev = eventsFor(sel.getFullYear(), sel.getMonth(), sel.getDate());
+  $('#agenda').innerHTML = `<h3>${fmtDate(sel)}</h3>` + (ev.length
+    ? ev.map(x => `<div class="ev ${x.t}"><span class="bar-c"></span><div><b>${esc(x.title)}</b>${x.time ? `<small class="tnum">${x.time}</small>` : ''}</div>${x.id ? `<button class="mini del" data-x="delev" data-id="${x.id}" aria-label="${t('delOk')}">${ico('trash')}</button>` : ''}</div>`).join('')
+    : `<div class="empty">${t('noEv')}</div>`)
+    + `<div class="cal-add"><select class="sel" id="ce-type"><option value="event">${t('evEvent')}</option><option value="holiday">${t('evHoliday')}</option></select><input class="inp" id="ce-title" maxlength="150" placeholder="${t('phTitle')}"><input class="inp" id="ce-time" type="time" style="max-width:110px"><button class="btn sm" data-x="addev">${t('addEv')}</button></div><span class="help">${t('evHolNote')}</span>`;
+}
+$('#calPrev').onclick = () => { cm--; if (cm < 0) { cm = 11; cy--; } renderCal(); };
+$('#calNext').onclick = () => { cm++; if (cm > 11) { cm = 0; cy++; } renderCal(); };
+$('#calToday').onclick = () => { const n = new Date(); cy = n.getFullYear(); cm = n.getMonth(); sel = n; renderCal(); };
+
+/* ---------- 8. បុគ្គលិក (តារាង + អតីតបុគ្គលិក) ---------- */
+function fillDepts() {
+  const s = $('#deptSel'), v = s.value;
+  s.innerHTML = `<option value="">${t('allDepts')}</option>` + [0, 1, 2, 3, 4, 5].map(i => `<option value="${i}">${t('d' + i)}</option>`).join(''); s.value = v;
+  const f = $('#f-dept'), fv = f.value;
+  f.innerHTML = '<option value="" disabled selected hidden>—</option>' + [0, 1, 2, 3, 4, 5].map(i => `<option value="${i}">${t('d' + i)}</option>`).join(''); f.value = fv;
+}
+function renderTeam() {
+  const q = empQ.toLowerCase();
+  const rows = E.filter(e => (!q || (e.kh + e.en + e.id + e.pos[0] + e.ph).toLowerCase().includes(q)) && (deptF === '' || String(e.d) === deptF)
+    && (empF === 'all' || (empF === 'leave' ? e.s === 'leave' : e.s !== 'leave')));
+  $('#empRows').innerHTML = rows.map(e => `<tr><td>${person(e)}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td>${esc(e.pos[0])}</td><td>${t('d' + e.d)}</td><td class="tnum">${esc(e.ph)}</td><td class="tnum">${esc(e.j)}</td>
+    <td>${e.s === 'leave' ? chip('leave') : `<span class="chip ok">${t('st_active')}</span>`}</td>
+    <td class="r"><span class="row-act"><button class="mini" data-x="view" data-id="${e.num}" aria-label="${t('nProf')}" title="${t('nProf')}">${ico('eye')}</button><button class="mini" data-x="edit" data-id="${e.num}" aria-label="${t('editProf')}" title="${t('editProf')}">${ico('edit')}</button><button class="mini del" data-x="del" data-id="${e.num}" aria-label="${t('delOk2')}" title="${t('delOk2')}">${ico('trash')}</button></span></td></tr>`).join('')
+    || '<tr><td colspan="8" class="empty" style="text-align:center;padding:28px">—</td></tr>';
+  $('#empCount').textContent = t('nm', { n: rows.length });
+  $('#teamSub').textContent = `${E.length} ${L('employees', 'នាក់')}`;
+  // អតីតបុគ្គលិក (ស្តារវិញ ឬលុបជាអចិន្ត្រៃយ៍)
+  $('#formerBox').innerHTML = former.length ? `<div class="card" style="margin-top:20px"><div class="card-h"><h2>${t('formerH')}</h2><span class="hint grow">${former.length}</span></div>
+    <div class="list" style="margin-top:12px">${former.map(x => `<div class="it"><div class="person"><span class="av c${1 + x.id % 6}">${esc((x.name_kh || x.name).charAt(0))}</span><div style="min-width:0"><b>${esc(lang === 'km' ? x.name_kh || x.name : x.name)}</b><small>${code(x.id)} · ${esc(x.position || '')} ${x.left_date ? '· ' + x.left_date : ''}</small></div></div>
+      <span class="t"><button class="btn ghost sm" data-x="restore" data-id="${x.id}">${t('restore')}</button> <button class="btn ghost sm" data-x="purge" data-id="${x.id}" style="color:var(--danger-ink)">${t('delForever')}</button></span></div>`).join('')}</div></div>` : '';
+}
+
+/* ---------- 9. បន្ថែម / កែបុគ្គលិក ---------- */
+const REQ = [['f-kh', 'ck_kh'], ['f-en', 'ck_en'], ['f-phone', 'ck_phone'], ['f-pos', 'ck_pos'], ['f-dept', 'ck_dept']];
+const TEXT = ['f-kh', 'f-en', 'f-phone', 'f-pos', 'f-mail', 'f-addr', 'f-nid', 'f-ec', 'f-ep', 'f-dob', 'f-join'];
+let userTouched = false;
+function renderAdd() {
+  const kh = $('#f-kh').value.trim(), en = $('#f-en').value.trim(), pos = $('#f-pos').value.trim(), dept = $('#f-dept').value;
+  const first = (en || kh || '?').charAt(0).toUpperCase();
+  [$('#pvAv'), $('#addAv')].forEach(a => { if (!a.style.backgroundImage && !a.className.includes('ph-')) a.textContent = first; });
+  $('#pvEn').textContent = en || t('newEmp'); $('#pvKh').textContent = kh || '';
+  $('#pvPos').textContent = pos || '—'; $('#pvDept').textContent = dept === '' ? '—' : t('d' + dept);
+  const jd = $('#f-join').value ? new Date($('#f-join').value + 'T00:00:00') : null;
+  $('#pvJoin').textContent = jd ? `${jd.getDate()} ${T.en.months[jd.getMonth()].slice(0, 3)} ${jd.getFullYear()}` : '—';
+  let done = 0;
+  $('#checklist').innerHTML = REQ.map(([id, k]) => { const ok = $('#' + id).value.trim() !== ''; if (ok) done++; return `<div class="${ok ? 'done' : ''}"><span class="ck">${ico('check', 'ico sm')}</span>${t(k)}</div>`; }).join('');
+  $('#readyCt').textContent = `${done} / ${REQ.length}`;
+  $('#accFields').style.display = $('#mkAcc').checked ? '' : 'none';
+  $('#addTitle').textContent = t(editId ? 'editH' : 'addH'); $('#addSub').textContent = t(editId ? 'editP' : 'addP');
+}
+function setPreview(node, data) { // បង្ហាញរូបដែលទើបជ្រើស (មិនទាន់រក្សាទុក)
+  node.innerHTML = ''; node.style.background = data ? `url("${data}") center/cover` : '';
+  node.style.color = data ? 'transparent' : '';
+}
+function resetForm(x) {
+  const v = x || {};
+  const vals = [v.name_kh, v.name, v.phone, v.position, v.email, v.address, v.national_id, v.emergency_name, v.emergency_phone, v.dob, v.join_date || new Date().toLocaleDateString('en-CA')];
+  TEXT.forEach((id, i) => { $('#' + id).value = vals[i] || ''; });
+  $('#f-dept').value = v.department_id ? String(v.department_id - 1) : '';
+  $$('input[name=g]')[v.gender === 'F' ? 1 : 0].checked = true;
+  $('#f-type').selectedIndex = Math.max(0, TYPES.indexOf(v.employment_type));
+  $$('input[name=s]')[Math.max(0, SCHED.indexOf(v.work_schedule))].checked = true;
+  $('#f-er').selectedIndex = Math.max(0, REL.indexOf(v.emergency_relation));
+  $('#f-id').value = $('#pvId').textContent = x ? code(x.id) : '—';
+  formPhoto = null; userTouched = false;
+  [$('#addAv'), $('#pvAv')].forEach(n => { setPreview(n, ''); n.className = n.className.replace(/ ph-\d+/g, ''); if (x && photos.has(x.id)) { n.className += ' ph-' + x.id; n.textContent = ''; } });
+  // គណនី login: ពេលបន្ថែមថ្មីប៉ុណ្ណោះ
+  $('#accCard').hidden = !!x; $('#mkAcc').checked = !x;
+  $('#f-user').value = ''; $('#f-pw').value = randomPw(); $('#f-role').selectedIndex = 0;
+  renderAdd();
+}
+function startAdd() { editId = null; resetForm(); }
+function startEdit(x) { editId = x.id; resetForm(x); go('add'); }
+$('#f-en').addEventListener('input', e => { // ស្នើឈ្មោះអ្នកប្រើពីឈ្មោះឡាតាំង ("Chan Sokha" => sokha.chan)
+  if (userTouched || editId) return;
+  $('#f-user').value = e.target.value.trim().toLowerCase().split(/\s+/).reverse().join('.').replace(/[^a-z0-9._-]/g, '');
+});
+$('#f-user').addEventListener('input', () => { userTouched = true; });
+$$('#v-add input,#v-add select,#v-add textarea').forEach(i => i.addEventListener('input', renderAdd));
+
+async function saveEmployee() {
+  const miss = REQ.find(([id]) => !$('#' + id).value.trim());
+  if (miss) { toast('missing', null, true); $('#' + miss[0]).focus(); return; }
+  const val = id => $('#' + id).value;
+  const body = {
+    name: val('f-en'), name_kh: val('f-kh'), phone: val('f-phone'), position: val('f-pos'), email: val('f-mail'), address: val('f-addr'),
+    national_id: val('f-nid'), dob: val('f-dob'), join_date: val('f-join'), department_id: Number(val('f-dept')) + 1,
+    gender: $$('input[name=g]')[1].checked ? 'F' : 'M', employment_type: TYPES[$('#f-type').selectedIndex],
+    work_schedule: SCHED[$$('input[name=s]').findIndex(r => r.checked)],
+    emergency_name: val('f-ec'), emergency_phone: val('f-ep'), emergency_relation: REL[$('#f-er').selectedIndex],
+  };
+  let cred = null;
+  if (!editId && $('#mkAcc').checked) {
+    const u = val('f-user').trim();
+    if (!/^[A-Za-z0-9_.-]{3,30}$/.test(u)) { toast('', L('Username: 3-30 characters (letters, numbers, . _ -)', 'ឈ្មោះអ្នកប្រើ ៣-៣០ តួ (អក្សរឡាតាំង លេខ . _ -)'), true); $('#f-user').focus(); return; }
+    cred = { username: u, password: val('f-pw'), role: $('#f-role').selectedIndex ? 'admin' : 'employee' };
+    body.account = cred;
+  }
+  $('#saveEmp').disabled = true;
+  try {
+    const saved = await api('/api/v2/employees' + (editId ? '/' + editId : ''), editId ? 'PUT' : 'POST', body);
+    const empId = editId || saved.id;
+    if (formPhoto !== null && (formPhoto || editId)) await sendPhoto(empId, formPhoto).catch(fail);
+    editId = null; resetForm(); go('team'); await load(true); toast('saved');
+    if (cred) showCred(cred.username, cred.password);
+  } catch (e) { fail(e); }
+  $('#saveEmp').disabled = false;
+}
+
+/* ---------- 10. ក្រុមតាមនាយកដ្ឋាន + ព័ត៌មានលម្អិត ---------- */
+function renderTeams() {
+  const cards = [0, 1, 2, 3, 4, 5, -1].map(d => {
+    const list = E.filter(e => e.d === d);
+    if (d === -1 && !list.length) return '';
+    const here = list.filter(e => e.s === 'ok' || e.s === 'late').length;
+    const title = d === -1 ? L('No department', 'គ្មាននាយកដ្ឋាន') : t('d' + d);
+    return `<div class="card"><div class="card-h"><h2>${title}</h2><span class="hint grow">${list.length} ${L('people', 'នាក់')} · ${L('present', 'មកធ្វើការ')} ${here}</span></div>
+      <div class="list" style="margin-top:12px">${list.map(e => `<div class="it" data-x="view" data-id="${e.num}" style="cursor:pointer">${person(e)}<span class="t"><b>${esc(e.pos[0]) || '—'}</b>${chip(e.s)}</span></div>`).join('')
+        || `<div class="it empty">${L('No members yet', 'មិនទាន់មានសមាជិក')}</div>`}</div></div>`;
+  }).join('');
+  $('#v-teams').innerHTML = `<div style="display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));align-items:start">${cards}</div>`;
+}
+function showDetail(num) {
+  const x = RAW.get(code(num)), e = E.find(v => v.num === num);
+  if (!x || !e) return;
+  const rows = [['ID', e.id], [t('lKh'), x.name_kh], [t('lPos'), x.position], [t('lDept'), t('d' + e.d)], [t('lPhone'), x.phone], [t('lMail'), x.email],
+    [t('lGender'), x.gender && t(x.gender === 'F' ? 'gF' : 'gM')], [t('lDob'), x.dob], [t('lJoin'), x.join_date], [t('lType'), x.employment_type],
+    [t('lSched'), x.work_schedule], [t('lNid'), x.national_id], [t('lAddr'), x.address],
+    [t('secEmer'), [x.emergency_name, x.emergency_relation, x.emergency_phone].filter(Boolean).join(' · ')]];
+  $('#m-emp .modal').innerHTML = `<div class="modal-h">${av(e, true)}<div><h3>${esc(x.name)}</h3><p>${chip(e.s)}</p></div></div>
+    <dl class="kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl>
+    <div class="modal-f"><button class="btn ghost" data-close>${L('Close', 'បិទ')}</button><button class="btn" data-x="edit" data-id="${num}">${t('editProf')}</button></div>`;
+  openM('m-emp');
+}
+
+/* ---------- 11. វត្តមាន (តាមថ្ងៃ + របាយការណ៍ប្រចាំខែ) ---------- */
+function drawAttendance() {
+  if (!dash) return;
+  const d = dayData || { date: dash.today, rows: dash.rows, dayOff: dash.dayOff };
+  const isToday = d.date === dash.today;
+  const month = reportMonth || dash.today.slice(0, 7);
+  const rows = d.rows.map(r => {
+    const e = vmFromRow(r), s = STATE[r.state] || 'pending';
+    let act = '';
+    if (isToday) {
+      if (!r.check_in && s !== 'leave') act += `<button class="btn sm" data-x="in" data-id="${r.id}">${t('bIn')}</button> `;
+      if (r.check_in && !r.check_out) act += `<button class="btn ghost sm" data-x="out" data-id="${r.id}">${t('bOut')}</button> `;
+      if (s === 'pending') act += `<button class="btn ghost sm" data-x="absent" data-id="${r.id}">${t('bAbsent')}</button> `;
+      if (r.check_in || s === 'absent') act += `<button class="btn ghost sm" data-x="clear" data-id="${r.id}" title="${L('Remove today’s record', 'សម្អាតកំណត់ត្រាថ្ងៃនេះ')}">${t('bUndo')}</button>`;
+    }
+    const method = r.check_in_method === 'qr' ? t('mQr') : r.check_in_method === 'manual' ? t('mManual') : '—';
+    return `<tr><td>${person(e)}</td><td class="tnum">${hm5(r.check_in)}</td><td class="tnum">${hm5(r.check_out)}</td><td>${method}</td><td class="tnum">${r.check_in_dist != null ? r.check_in_dist + ' m' : '—'}</td><td>${chip(s)}</td><td class="r">${act}</td></tr>`;
+  }).join('') || `<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`;
+  const note = d.dayOff ? `<div class="banner info">${ico('cal')}${d.dayOff.name ? esc(lang === 'km' ? d.dayOff.name.kh : d.dayOff.name.en) : t(d.dayOff.reason === 'holiday' ? 'dayHoliday' : 'dayWeekend')}</div>` : '';
+  const rp = report ? report.rows.map(r => {
+    const e = vmFromRow(r);
+    return `<tr><td>${person(e)}</td><td class="tnum">${r.workingDays}</td><td class="tnum">${r.present}</td><td class="tnum">${r.late}</td><td class="tnum">${r.onLeave}</td><td class="tnum">${r.absent}</td><td class="tnum">${r.rate === null ? '—' : r.rate + '%'}</td></tr>`;
+  }).join('') || `<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>` : '<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">…</td></tr>';
+  $('#v-attendance').innerHTML = `<div class="page-head"><div><h2>${t('t_attendance')}</h2><p>${isToday ? '' : t('histNote')}</p></div>
+      <div class="actions"><label class="row-flex"><span class="help">${t('dateLbl')}</span><input class="inp" type="date" id="attDate" value="${d.date}" max="${dash.today}" style="width:160px"></label>
+      <button class="btn ghost" data-x="today">${t('today')}</button><button class="btn ghost" data-x="exportday">${ico('dl')}<span>${t('exportDay')}</span></button></div></div>
+    ${note}
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thEmp')}</th><th>${t('thIn')}</th><th>${t('thOut')}</th><th>${t('thMethod')}</th><th>${t('thDist')}</th><th>${t('thStatus')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="page-head" style="margin-top:8px"><div><h2 style="font-size:18px">${t('rpH')}</h2></div>
+      <div class="actions"><input class="inp" type="month" id="rpMonth" value="${month}" max="${dash.today.slice(0, 7)}" style="width:170px"><a class="btn ghost" href="/api/reports/monthly?month=${month}&format=csv">${ico('dl')}<span>${t('rpDl')}</span></a></div></div>
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thEmp')}</th><th>${t('thWork')}</th><th>${t('thOnTime')}</th><th>${t('thLateC')}</th><th>${t('thLeaveC')}</th><th>${t('thAbs')}</th><th>${t('thRate')}</th></tr></thead><tbody>${rp}</tbody></table></div></div>`;
+}
+async function loadDay(date) { attDate = date === dash.today ? '' : date; await load(true); }
+async function loadReport(month) {
+  reportMonth = month;
+  try { report = await api('/api/reports/monthly?month=' + month); } catch (e) { fail(e); }
+  withForms(drawAttendance);
+}
+function exportDay() {
+  const d = dayData || { date: dash.today, rows: dash.rows };
+  saveCsv(`attendance-${d.date}.csv`, ['ID', 'Name', 'Name (Khmer)', 'Check-in', 'Check-out', 'Method', 'Distance (m)', 'Status'],
+    d.rows.map(r => [code(r.id), r.name, r.name_kh, hm5(r.check_in), hm5(r.check_out), r.check_in_method || '', r.check_in_dist ?? '', r.state]));
+}
+function exportEmployees() {
+  saveCsv(`employees-${dash ? dash.today : ymd(new Date())}.csv`, ['ID', 'Name', 'Name (Khmer)', 'Position', 'Department', 'Phone', 'Joined', 'Schedule'],
+    E.map(e => [e.id, e.en, e.kh, e.pos[0], e.d >= 0 ? T.en['d' + e.d] : '', e.ph === '—' ? '' : e.ph, e.j === '—' ? '' : e.j, (RAW.get(e.id) || {}).work_schedule || '']));
+}
+
+/* ---------- 12. ច្បាប់ ---------- */
+function drawLeave() {
+  const list = leaves.filter(l => leaveFilter === 'all' || l.status === leaveFilter);
+  const stName = { Pending: t('lvPending'), Approved: t('lvApproved'), Rejected: t('lvRejected') };
+  const stCls = { Pending: 'late', Approved: 'ok', Rejected: 'absent' };
+  const today = dash ? dash.today : ymd(new Date());
+  const row = l => `<tr><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td>${esc(l.reason || '')}</td>
+    <td><span class="chip ${stCls[l.status]}">${stName[l.status]}</span></td>
+    <td class="r"><span class="row-act">${l.status === 'Pending' ? `<button class="btn sm" data-x="approve" data-id="${l.id}">${t('approve')}</button> <button class="btn ghost sm" data-x="reject" data-id="${l.id}">${t('reject')}</button>` : ''}
+      <button class="mini del" data-x="lvdel" data-id="${l.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`;
+  $('#v-leave').innerHTML = `<div class="page-head"><div><h2>${t('t_leave')}</h2><p>${t('s_leave')}</p></div></div>
+    <div class="card"><div class="toolbar">
+      <select class="sel" id="lv-e">${E.map(e => `<option value="${e.num}">${esc(nameOf(e))}</option>`).join('')}</select>
+      <select class="sel" id="lv-t">${['Annual', 'Sick', 'Unpaid', 'Other'].map(x => `<option value="${x}">${leaveName(x)}</option>`).join('')}</select>
+      <input class="inp" style="width:160px" type="date" id="lv-a" value="${today}"><input class="inp" style="width:160px" type="date" id="lv-b" value="${today}">
+      <input class="inp" style="width:220px;flex:1" id="lv-r" maxlength="200" placeholder="${t('phReason')}"><button class="btn" data-x="leave">${t('lvReq')}</button></div></div>
+    <div class="card"><div class="toolbar"><div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${leaveFilter === f ? 'on' : ''}" data-x="lvfilter" data-id="${f}">${f === 'all' ? t('lvAll') : stName[f]}</button>`).join('')}</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>${t('thEmp')}</th><th>${t('thType')}</th><th>${t('thDates')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead>
+      <tbody>${list.map(row).join('') || `<tr><td colspan="6" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>`;
+}
+
+/* ---------- 13. គណនី ---------- */
+function renderAcc() {
+  const q = accQ.toLowerCase();
+  const emp = id => E.find(e => e.num === id);
+  $('#accRows').innerHTML = users.filter(u => (accF === 'all' || u.role === accF) && u.username.toLowerCase().includes(q)).map(u => {
+    const e = emp(u.employee_id);
+    return `<tr><td><b>${esc(u.username)}</b>${u.id === me.id ? ` <span class="chip plain" style="height:20px;font-size:11px;margin-left:4px">${t('you')}</span>` : ''}</td>
+      <td>${u.role === 'admin' ? `<span class="chip role">${t('roleAdm')}</span>` : `<span class="chip plain">${t('roleEmp')}</span>`}</td>
+      <td>${e ? esc(nameOf(e)) : '—'}</td><td class="tnum">${u.last_login_at || '—'}</td>
+      <td>${u.status === 'locked' ? `<span class="chip absent">${t('locked')}</span>` : u.must_change_password ? `<span class="chip late">${t('mustCh')}</span>` : `<span class="chip ok">${t('st_active')}</span>`}</td>
+      <td class="r"><span class="row-act">${u.status === 'locked' ? `<button class="mini" data-x="unlock" data-id="${u.id}" aria-label="${t('unlock')}" title="${t('unlock')}" style="color:var(--accent-ink)">${ico('unlock')}</button>` : ''}
+        <button class="mini" data-x="reset" data-id="${u.id}" aria-label="${t('reset')}" title="${t('reset')}">${ico('key')}</button>
+        ${u.id === me.id ? '' : `<button class="mini del" data-x="deluser" data-id="${u.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button>`}</span></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty" style="text-align:center;padding:24px">—</td></tr>';
+  $('#accCount').textContent = users.length;
+  const week = users.filter(u => u.last_login_at && Date.now() - new Date(u.last_login_at.replace(' ', 'T')) < 7 * 864e5).length;
+  const nums = [users.length, users.filter(u => u.role === 'admin').length, week, users.filter(u => u.status === 'locked').length];
+  $$('#v-accounts .mini-stats .stat').forEach((c, i) => {
+    $('.num b', c).textContent = nums[i];
+    const sp = $('.num span.tnum', c); if (sp) sp.textContent = '/ ' + users.length;
+  });
+  const noLogin = E.filter(e => !users.some(u => u.employee_id === e.num)).length;
+  setDyn('aTotalF', `${noLogin} employee(s) have no login yet`, `${noLogin} នាក់មិនទាន់មានគណនី`);
+  setDyn('aAdmF', '', ''); setDyn('aActiveF', 'Signed in at least once in 7 days', 'បានចូលយ៉ាងតិចម្តងក្នុង ៧ ថ្ងៃ');
+  setDyn('aLockedF', 'Too many failed attempts', 'ព្យាយាមខុសច្រើនដង');
+  const kind = { login: ['check', '', 'a_in'], failed: ['alert', 'd', 'a_failed'], password_change: ['lock', 'w', 'a_pw'], created: ['plus', '', 'a_new'] };
+  $('#activity').innerHTML = activity.map(a => { const [ic, c, k] = kind[a.action] || kind.login;
+    return `<div class="act"><span class="pin ${c}">${ico(ic)}</span><div><b>${esc(t(k, { u: a.username }))}</b><small>${a.created_at}</small></div></div>`; }).join('')
+    || `<div class="act"><small>—</small></div>`;
+}
+function prepAccountModal() {
+  const free = E.filter(e => !users.some(u => u.employee_id === e.num));
+  $('#a-emp').innerHTML = '<option value="">—</option>' + free.map(e => `<option value="${e.num}">${esc(nameOf(e))} · ${esc(e.pos[0])}</option>`).join('');
+  $('#a-user').value = ''; $('#a-pw').value = randomPw(); $('#a-role').selectedIndex = 0;
+}
+
+/* ---------- 14. QR ការិយាល័យ ---------- */
+const warnText = w => (/localhost|computer/.test(w) ? L(w, 'តំណនេះដំណើរការតែលើកុំព្យូទ័រនេះ។ ដាក់ PUBLIC_URL ក្នុង .env ជាអាសយដ្ឋានដែលបុគ្គលិកបើកលើទូរស័ព្ទ។')
+  : /HTTPS/.test(w) ? L(w, 'ទូរស័ព្ទចែករំលែកទីតាំងបានតែលើទំព័រ HTTPS។ សូមប្រើ https:// បើមិនដូច្នេះទេ ការចុះវត្តមាននឹងបរាជ័យ។') : w);
+function drawQR() {
+  const o = office || {};
+  if (!o.url) { $('#v-qr').innerHTML = ''; return; }
+  $('#v-qr').innerHTML = `<div class="page-head"><div><h2>${t('t_qr')}</h2><p>${t('s_qr')}</p></div></div>
+    <div class="grid2">
+      <div class="card card-b stack"><div class="qr-box">${o.svg || ''}</div>
+        <div class="fld"><label for="of-url">${t('qrLink')}</label><input class="inp" id="of-url" readonly value="${esc(o.url)}"></div>
+        ${o.warn ? `<div class="banner">${ico('alert')}<span>${esc(warnText(o.warn))}</span></div>` : ''}
+        <div class="row-flex"><button class="btn" data-x="printqr">${t('qrPrint')}</button><button class="btn ghost" data-x="copylink">${t('qrCopy')}</button><button class="btn ghost" data-x="newqr">${t('qrNew')}</button></div></div>
+      <div class="card card-b stack">
+        ${o.configured ? `<span class="chip ok" style="align-self:flex-start">${t('qrSet')}</span>` : `<div class="banner">${ico('alert')}<span>${t('qrUnset')}</span></div>`}
+        <p class="help">${t('qrHelp')}</p>
+        <div class="fld"><label for="of-lat">${t('qrLat')}</label><input class="inp" id="of-lat" inputmode="decimal" value="${o.lat ?? ''}"></div>
+        <div class="fld"><label for="of-lng">${t('qrLng')}</label><input class="inp" id="of-lng" inputmode="decimal" value="${o.lng ?? ''}"></div>
+        <div class="fld"><label for="of-radius">${t('qrRad')}</label><input class="inp" id="of-radius" inputmode="numeric" value="${o.radius ?? 50}"></div>
+        <div class="row-flex"><button class="btn ghost" data-x="here">${ico('pin')}<span>${t('qrHere')}</span></button><button class="btn" data-x="saveoffice">${t('qrSave')}</button>
+          ${o.configured ? `<a class="btn text" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${o.lat},${o.lng}">${t('qrMap')}</a>` : ''}</div></div>
+    </div>`;
+}
+function printQR() {
+  const w = window.open('', '_blank');
+  if (!w) return toast('', L('Allow pop-ups to print', 'សូមអនុញ្ញាត pop-up ដើម្បីបោះពុម្ព'), true);
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Office QR</title><body style="font-family:system-ui,'Noto Sans Khmer',sans-serif;text-align:center;padding:40px">
+    <h1 style="margin:0 0 4px">Staff Tracker</h1><p style="margin:0;color:#555">${L('Scan to check in / out', 'ស្កេនដើម្បីចុះវត្តមាន ចូល / ចេញ')}</p>
+    <div style="width:420px;max-width:90vw;margin:28px auto">${office.svg}</div><p style="font-size:18px">${L('Open the phone camera and scan this code', 'បើកកាមេរ៉ាទូរស័ព្ទ ហើយស្កេនកូដនេះ')}</p></body>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('copied'); }
+  catch (e) { const a = el('textarea'); a.value = text; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); toast('copied'); } catch (e2) { toast('', text, true); } a.remove(); }
+}
+
+/* ---------- 15. Profile + រូបថត ---------- */
+function paintAvatar(n, id, initial) {
+  n.className = n.className.replace(/ ph-\d+/g, '');
+  if (id && photos.has(id)) { n.className += ' ph-' + id; n.textContent = ''; } else n.textContent = initial;
+}
+const photoCss = list => {
+  photos = new Map(list.map(p => [p.id, p.photo_path]));
+  $('#photoCss').textContent = list.map(p => `.av.ph-${p.id}{background:url("/api/v2/employees/${p.id}/photo?v=${encodeURIComponent(p.photo_path)}") center/cover !important;color:transparent !important}`).join('');
+};
+async function sendPhoto(id, data) { // data: '' = លុប, data URL = ថ្មី
+  const url = `/api/v2/employees/${id}/photo`;
+  if (data === '') return api(url, 'DELETE');
+  const blob = await (await fetch(data)).blob();
+  const r = await fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Upload failed');
+}
+const ensureProfile = async () => { await api('/api/v2/me/profile', 'POST', {}); return api('/api/me'); };
+
+function fillProfile() {
+  if (!$('#editBar').hidden) return;
+  const x = (me.employeeId && RAW.get(code(me.employeeId))) || {};
+  [['kh', x.name_kh], ['en', x.name], ['mail', x.email], ['phone', x.phone], ['dob', x.dob], ['addr', x.address], ['nid', x.national_id]]
+    .forEach(([k, v]) => { $('#p-' + k).value = v || ''; });
+}
+function drawProfile() {
+  const x = summary && summary.employee;
+  const name = x ? (lang === 'km' ? (x.name_kh || x.name) : x.name) : (me.name || me.username || '');
+  $('#profName').textContent = name || '—'; $('#meName').textContent = name || '—';
+  $('#profSub').textContent = x ? [x.position, code(x.id)].filter(Boolean).join(' · ') : '';
+  const init = (name || 'A').trim().charAt(0).toUpperCase();
+  [$('#profAv'), $('.me .av')].forEach(n => paintAvatar(n, me.employeeId, init));
+  if (!x) return;
+  const dd = $$('#p-work dd');
+  [code(x.id), x.position, lang === 'km' ? x.dept_kh : x.dept_en, '—', x.employment_type, x.join_date, x.work_schedule, '—']
+    .forEach((v, i) => { if (dd[i]) dd[i].textContent = v || '—'; });
+
+  const m = summary.month || {}, unit = `<span style="font-weight:400;color:var(--muted)">${t('days')}</span>`;
+  const rows = $$('#v-profile .lv')[0].querySelectorAll('.row');
+  rows[0].querySelector('b').textContent = (m.rate ?? 0) + '%';
+  rows[0].querySelector('.meter i').style.width = (m.rate ?? 0) + '%';
+  rows[1].querySelector('b').innerHTML = `${m.present || 0} ${unit}`;
+  rows[2].querySelector('b').innerHTML = `${m.late || 0} ${unit}`;
+  const [yy, mo] = (m.month || ymd(new Date()).slice(0, 7)).split('-').map(Number);
+  const byDay = new Map((m.days || []).map(d => [d.date, d.state]));
+  const cls = { Present: 'ok', Late: 'l', 'On Leave': 'v', Absent: 'x' };
+  const cells = Array((new Date(yy, mo - 1, 1).getDay() + 6) % 7).fill('n');
+  for (let d = 1; d <= new Date(yy, mo, 0).getDate(); d++) cells.push(cls[byDay.get(`${yy}-${pad(mo)}-${pad(d)}`)] || '');
+  const wk = lang === 'km' ? T.km.dow : T.en.dow;
+  $('#miniCal').innerHTML = wk.map(d => `<span class="help" style="text-align:center;font-size:11px">${d}</span>`).join('') + cells.map(c => `<i class="${c}"></i>`).join('');
+  // ថ្ងៃច្បាប់ដែលបានប្រើ
+  const used = { Annual: 0, Sick: 0, Other: 0 };
+  summary.leave.forEach(l => { used[l.leave_type === 'Annual' || l.leave_type === 'Sick' ? l.leave_type : 'Other'] += Math.round((new Date(l.end_date) - new Date(l.start_date)) / 864e5) + 1; });
+  const box = $$('#v-profile .lv')[1].querySelectorAll('.row');
+  [[t('annual'), used.Annual], [t('sick'), used.Sick], [L('Other leave', 'ច្បាប់ផ្សេងៗ'), used.Other]].forEach(([label, n], i) => {
+    box[i].querySelector('span').textContent = label;
+    box[i].querySelector('b').textContent = `${n} ${L('days used', 'ថ្ងៃបានប្រើ')}`;
+    box[i].querySelector('.meter').style.display = 'none';
+  });
+}
+function renderProfile() { fillProfile(); drawProfile(); }
+function setEdit(on) {
+  $$('.pf').forEach(i => { i.readOnly = !on; });
+  $('#editBar').hidden = !on; $('#editBtn').hidden = on;
+  $('#editHint').textContent = t(on ? 'editing' : 'viewing');
+  if (on) $('#p-kh').focus();
+}
+function resetCrop() {
+  const c = $('#cropAv'); c.innerHTML = ''; c.style.background = ''; c.style.color = ''; c.className = 'av c1 sq';
+  if (photoTarget === 'add') { if (formPhoto) setPreview(c, formPhoto); else c.textContent = $('#addAv').textContent || '?'; return; }
+  if (me.employeeId && photos.has(me.employeeId)) c.className += ' ph-' + me.employeeId; else c.textContent = ($('#profAv').textContent || 'A');
+}
+function loadFile(f) {
+  if (!f || !/^image\/(png|jpeg)$/.test(f.type) || f.size > 2 * 1024 * 1024) { toast('photoBad', null, true); return; }
+  const r = new FileReader();
+  r.onload = () => { pendingPhoto = r.result; const c = $('#cropAv'); c.className = 'av c1 sq'; setPreview(c, r.result); };
+  r.readAsDataURL(f);
+}
+
+/* ---------- 16. ការភ្ជាប់ប៊ូតុង ---------- */
+const run = async fn => { try { await fn(); await load(true); toast('done'); } catch (e) { fail(e); } };
+const actions = {
+  in: id => run(() => api(`/api/attendance/${id}/check-in`, 'POST')),
+  out: id => run(() => api(`/api/attendance/${id}/check-out`, 'POST')),
+  absent: id => run(() => api(`/api/attendance/${id}/absent`, 'POST')),
+  clear: id => run(() => api(`/api/attendance/${id}/clear`, 'POST')),
+  today: () => loadDay(dash.today),
+  exportday: () => exportDay(),
+  approve: id => run(() => api(`/api/leaves/${id}/approve`, 'POST')),
+  reject: id => run(() => api(`/api/leaves/${id}/reject`, 'POST')),
+  lvdel: async id => { if (await ask(t('lvDelT'), t('lvDelTxt'), t('delOk'))) run(() => api('/api/leaves/' + id, 'DELETE')); },
+  lvfilter: f => { leaveFilter = f; withForms(drawLeave); },
+  leave: () => {
+    const a = $('#lv-a').value, b = $('#lv-b').value;
+    if (!$('#lv-e').value || !a || !b || b < a) return toast('', L('Check the dates', 'សូមពិនិត្យកាលបរិច្ឆេទ'), true);
+    run(async () => { await api('/api/leaves', 'POST', { employee_id: $('#lv-e').value, leave_type: $('#lv-t').value, start_date: a, end_date: b, reason: $('#lv-r').value }); $('#lv-r').value = ''; });
+  },
+  view: id => showDetail(Number(id)),
+  edit: id => { const x = RAW.get(code(id)); if (x) { closeM(); startEdit(x); } },
+  del: async id => {
+    const x = RAW.get(code(id)); if (!x) return;
+    if (await ask(t('delT2'), t('delTxt2', { n: x.name }), t('delOk2'))) run(() => api('/api/employees/' + id, 'DELETE'));
+  },
+  restore: id => run(() => api(`/api/employees/${id}/restore`, 'POST')),
+  purge: async id => {
+    const x = former.find(f => f.id === Number(id)); if (!x) return;
+    if (await ask(t('delForeverT'), t('delForeverTxt', { n: x.name }), t('delForever'))) run(() => api(`/api/employees/${id}?permanent=1`, 'DELETE'));
+  },
+  unlock: id => run(() => api(`/api/v2/users/${id}/unlock`, 'POST')),
+  reset: id => { const u = users.find(x => x.id === Number(id)); if (!u) return; resetId = u.id; $('#mr-who').textContent = u.username; $('#r-pw').value = randomPw(); openM('m-reset'); },
+  deluser: async id => {
+    const u = users.find(x => x.id === Number(id)); if (!u) return;
+    if (await ask(t('delAccT'), t('delAccTxt', { n: u.username }), t('delOk'))) run(() => api('/api/users/' + id, 'DELETE'));
+  },
+  here: () => {
+    if (!navigator.geolocation || !window.isSecureContext) return toast('qrNoGeo', null, true);
+    navigator.geolocation.getCurrentPosition(p => { $('#of-lat').value = p.coords.latitude; $('#of-lng').value = p.coords.longitude; }, e => toast('', e.message, true), { enableHighAccuracy: true, timeout: 15000 });
+  },
+  saveoffice: () => run(() => api('/api/office', 'PUT', { lat: $('#of-lat').value, lng: $('#of-lng').value, radius: $('#of-radius').value })),
+  newqr: async () => { if (await ask(t('qrNewT'), t('qrNewTxt'), t('qrNewOk'))) run(() => api('/api/office/qr/regenerate', 'POST')); },
+  printqr: () => printQR(),
+  copylink: () => copyText(office.url),
+  addev: () => {
+    const title = $('#ce-title').value.trim();
+    if (!title) { $('#ce-title').focus(); return; }
+    run(async () => { await api('/api/calendar', 'POST', { date: ymd(sel), type: $('#ce-type').value, title, time: $('#ce-time').value }); $('#ce-title').value = ''; $('#ce-time').value = ''; });
+  },
+  delev: id => run(() => api('/api/calendar/' + id, 'DELETE')),
+};
+document.addEventListener('click', ev => {
+  const g = ev.target.closest('[data-go]');
+  if (g) { ev.preventDefault(); if (g.dataset.go === 'add') startAdd(); go(g.dataset.go); return; }
+  const o = ev.target.closest('[data-open]');
+  if (o) {
+    if (o.dataset.open === 'm-photo') { photoTarget = o.dataset.target; pendingPhoto = null; resetCrop(); }
+    if (o.dataset.open === 'm-account') prepAccountModal();
+    openM(o.dataset.open); return;
+  }
+  if (ev.target.closest('[data-close]')) { closeM(); return; }
+  const b = ev.target.closest('[data-x]');
+  if (b && actions[b.dataset.x]) { ev.preventDefault(); actions[b.dataset.x](b.dataset.id, b); }
+});
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'attDate' && ev.target.value) loadDay(ev.target.value).catch(fail);
+  if (ev.target.id === 'rpMonth' && ev.target.value) loadReport(ev.target.value);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeM(); document.body.classList.remove('nav-open'); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#gSearch').focus(); } });
+$$('.scrim').forEach(m => m.addEventListener('mousedown', e => { if (e.target === m) closeM(); }));
+$('#delOk').onclick = () => { const r = askDone; askDone = null; closeM(); if (r) r(true); };
+$('#saveEmp').onclick = saveEmployee;
+$('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
+$('#navScrim').onclick = () => document.body.classList.remove('nav-open');
+$$('[data-lang]').forEach(b => { b.onclick = () => { lang = b.dataset.lang; store.set('st_lang', lang); applyLang(); }; });
+$('#themeBtn').onclick = () => { const n = setTheme() ? 'light' : 'dark'; setTheme(n); store.set('st_theme', n); };
+$('#bellBtn').onclick = () => { const n = leaves.filter(l => l.status === 'Pending').length; if (n) { leaveFilter = 'Pending'; withForms(drawLeave); go('leave'); } else toast('noNotif'); };
+$('#logoutBtn').onclick = () => api('/api/logout', 'POST').then(() => location.replace('/login.html')).catch(fail);
+$('#btnExportDay').onclick = exportDay;
+$('#btnManual').onclick = () => go('attendance');
+$('#btnExportEmp').onclick = exportEmployees;
+$('#gSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { empQ = $('#empSearch').value = e.target.value; renderTeam(); go('team'); } });
+$('#empSearch').oninput = e => { empQ = e.target.value; renderTeam(); };
+$('#deptSel').onchange = e => { deptF = e.target.value; renderTeam(); };
+$('#empSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; empF = b.dataset.f; $$('#empSeg button').forEach(x => x.classList.toggle('on', x === b)); renderTeam(); };
+$('#accSearch').oninput = e => { accQ = e.target.value; renderAcc(); };
+$('#accSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; accF = b.dataset.f; $$('#accSeg button').forEach(x => x.classList.toggle('on', x === b)); renderAcc(); };
+window.addEventListener('hashchange', () => { route(); if ((location.hash || '').slice(1) === 'attendance' && !report && dash) loadReport(reportMonth || dash.today.slice(0, 7)); });
+
+// Profile
+$('#editBtn').onclick = () => { $('#profTabs button').click(); setEdit(true); };
+$('#editCancel').onclick = () => { setEdit(false); fillProfile(); };
+$('#editSave').onclick = async () => {
+  if (!$('#p-en').value.trim()) return toast('', L('Name in Latin is required', 'សូមបំពេញឈ្មោះជាអក្សរឡាតាំង'), true);
+  await run(async () => {
+    await api('/api/v2/me/profile', 'POST', { name: $('#p-en').value, name_kh: $('#p-kh').value, email: $('#p-mail').value, phone: $('#p-phone').value,
+      dob: $('#p-dob').value, address: $('#p-addr').value, national_id: $('#p-nid').value });
+    me = await api('/api/me'); setEdit(false);
+  });
+};
+$('#p-info .fields').addEventListener('mousedown', ev => { // ចុចលើប្រអប់ => ចូលរបៀបកែភ្លាម
+  const f = ev.target.closest('.pf');
+  if (f && f.readOnly) { setEdit(true); f.focus(); ev.preventDefault(); }
+});
+$('#profTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('#profTabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.pane)); };
+$('#s-new').oninput = () => {
+  const v = $('#s-new').value; let s = 0;
+  if (v.length >= 8) s++; if (/[a-z]/i.test(v) && /\d/.test(v) && v.length >= 8) s++; if (/[^a-z0-9]/i.test(v) && v.length >= 10) s++;
+  const bar = $('#pwBar'); bar.style.width = v ? (s === 0 ? 18 : s === 1 ? 45 : s === 2 ? 72 : 100) + '%' : '0'; bar.parentElement.className = 'meter' + (s < 2 ? ' d' : s === 2 ? ' w' : '');
+  $('#pwHelp').textContent = v ? t(s < 2 ? 'pwWeak' : s === 2 ? 'pwFair' : 'pwStrong') : t('pwHint');
+};
+$('#pwSave').onclick = async () => {
+  const nw = $('#s-new').value;
+  if (nw !== $('#s-con').value) return toast('pwMis', null, true);
+  if (nw.length < 8) return toast('', L('New password must be at least 8 characters', 'ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៨ តួ'), true);
+  try {
+    await api('/api/me/password', 'POST', { current: $('#s-cur').value, password: nw });
+    ['#s-cur', '#s-new', '#s-con'].forEach(s => { $(s).value = ''; }); $('#s-new').oninput(); toast('pwOk');
+    if (stopped) location.reload();
+  } catch (e) { fail(e); }
+};
+// គណនី
+$('#accOk').onclick = async () => {
+  const user = $('#a-user').value.trim(), pw = $('#a-pw').value;
+  try {
+    await api('/api/users', 'POST', { username: user, password: pw, role: $('#a-role').selectedIndex ? 'admin' : 'employee', employee_id: $('#a-emp').value });
+    closeM(); await load(true); showCred(user, pw);
+  } catch (e) { fail(e); }
+};
+$('#resetOk').onclick = async () => {
+  const pw = $('#r-pw').value, u = users.find(x => x.id === resetId);
+  try { await api(`/api/users/${resetId}/reset-password`, 'POST', { password: pw }); closeM(); await load(true); if (u) showCred(u.username, pw); } catch (e) { fail(e); }
+};
+$('#credCopy').onclick = () => copyText($('#credBox').textContent);
+// រូបថត
+$('#file').onchange = e => loadFile(e.target.files[0]);
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+$('#rmPhoto').onclick = () => { pendingPhoto = ''; const c = $('#cropAv'); setPreview(c, ''); c.className = 'av c1 sq'; c.textContent = photoTarget === 'add' ? ($('#addAv').textContent || '?') : ($('#profAv').textContent || 'A'); };
+$('#savePhoto').onclick = async () => {
+  if (pendingPhoto === null) return closeM();
+  const data = pendingPhoto;
+  closeM();
+  if (photoTarget === 'add') { formPhoto = data; [$('#addAv'), $('#pvAv')].forEach(n => { n.className = n.className.replace(/ ph-\d+/g, ''); setPreview(n, data); if (!data) n.textContent = '?'; }); return; }
+  await run(async () => { if (!me.employeeId) me = await ensureProfile(); await sendPhoto(me.employeeId, data); });
+};
+
+/* ---------- 17. បង្ហាញ + ទាញទិន្នន័យ + ចាប់ផ្តើម ---------- */
+// ការ refresh ស្វ័យប្រវត្តិ មិនត្រូវលុបអ្វីដែល admin កំពុងវាយ (ទម្រង់ច្បាប់/QR/ប្រតិទិន) ទោះបាត់ focus
+const KEEP = '#v-leave [id], #v-qr [id], #agenda [id]';
+function withForms(fn) {
+  const saved = new Map();
+  $$(KEEP).forEach(n => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) saved.set(n.id, n.value); });
+  fn();
+  saved.forEach((v, id) => { const n = document.getElementById(id); if (n && v !== '' && n.value !== v) { try { n.value = v; } catch (e) { /* ignore */ } } });
+}
+function renderAll() {
+  withForms(() => {
+    fillDepts(); renderDash(); renderCal(); renderTeam(); renderTeams(); renderAdd(); renderAcc(); renderProfile();
+    drawAttendance(); drawLeave(); drawQR();
+  });
+  showView((location.hash || '#dashboard').slice(1), true);
+}
+function needPassword() {
+  stopped = true;
+  $('#pwBanner').textContent = t('mustPw');
+  showView('profile');
+  $$('#profTabs button').find(b => b.dataset.pane === 'p-sec').click();
+  toast('mustPw', null, true);
+}
+
+let empList = [], heavyAt = 0, lastLight = '', lastHeavy = '';
+async function load(force) {
+  if (stopped) return;
+  if (!force && document.activeElement?.matches?.('input, select, textarea')) return; // កុំរំខានពេលកំពុងវាយ
+  const heavy = force || !summary || Date.now() - heavyAt > 60000; // ទិន្នន័យធ្ងន់ (QR, រូបថត...) ទាញរៀងរាល់ ១ នាទី ឬពេលមានសកម្មភាព
+  const [d, lv] = await Promise.all([api('/api/dashboard'), api('/api/leaves')]);
+  let h = null;
+  if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity'].map(u => api(u)));
+  const dd = attDate && attDate !== d.today ? await api('/api/attendance/day?date=' + attDate) : null;
+  const light = JSON.stringify([d, lv, dd]), hv = h ? JSON.stringify(h) : '';
+  if (!force && light === lastLight && (!h || hv === lastHeavy)) return;
+  lastLight = light; if (h) { lastHeavy = hv; heavyAt = Date.now(); }
+  dash = d; leaves = lv; dayData = dd || { date: d.today, rows: d.rows, dayOff: d.dayOff };
+  if (h) { [empList, former, users, office, , summary, cal, activity] = h; photoCss(h[4]); }
+  const today = new Map(dash.rows.map(r => [r.id, r]));
+  RAW.clear();
+  E.splice(0, E.length, ...empList.map(x => {
+    const r = today.get(x.id) || {}, id = code(x.id);
+    RAW.set(id, x);
+    return { id, num: x.id, kh: x.name_kh || x.name, en: x.name, pos: [x.position || '', x.position || ''], d: x.department_id ? x.department_id - 1 : -1,
+      ph: x.phone || '—', j: x.join_date || '—', s: STATE[r.state] || 'pending', i: hm5(r.check_in), o: hm5(r.check_out),
+      c: 'c' + (1 + x.id % 6) + (photos.has(x.id) ? ' ph-' + x.id : '') };
+  }));
+  renderAll();
+  if ((location.hash || '').slice(1) === 'attendance') loadReport(reportMonth || dash.today.slice(0, 7));
+}
+
+(async function start() {
+  const th = store.get('st_theme') || store.get('st-theme');
+  if (th === 'dark' || th === 'light') document.documentElement.setAttribute('data-theme', th);
+  setTheme();
+  try {
+    me = await api('/api/me');
+    if (me.role !== 'admin') return location.replace('/');
+    $('#meName').textContent = me.name || me.username;
+    applyLang(); route();
+    if (me.mustChangePassword) return needPassword();
+    await load(true);
+    setInterval(() => { if (!document.hidden) load().catch(fail); }, 10000); // ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ១០ វិនាទី
+  } catch (e) { fail(e); }
+})();
