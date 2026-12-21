@@ -13,6 +13,8 @@
   const safe = s => String(s ?? '').replace(/[<>"]/g, '');
   let editId = null, last = '', pending = 0;
   T.en['d-1'] = T.km['d-1'] = '—';
+  T.en.last7 = 'This week (Mon–Sat)'; T.km.last7 = 'សប្តាហ៍នេះ (ច័ន្ទ–សៅរ៍)';
+  { const h = $('[data-i18n="last7"]'); if (h) h.textContent = t('last7'); }
   T.en.delTxt = '{n} will be removed from the list and their login deleted. Their attendance and leave history is kept.';
   T.km.delTxt = '{n} នឹងត្រូវដកចេញពីបញ្ជី ហើយគណនីចូលប្រើត្រូវលុប។ ប្រវត្តិវត្តមាន និងច្បាប់នៅតែរក្សាទុក។';
 
@@ -31,7 +33,7 @@
   }
 
   async function load(force) {
-    const [dash, list, lv, us, of, pics, mine, hist, hol] = await Promise.all(['/api/dashboard', '/api/v2/employees', '/api/leaves', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/dashboard/history', '/api/holidays'].map(u => api(u)));
+    const [dash, list, lv, us, of, pics, mine, hist, hol] = await Promise.all(['/api/dashboard', '/api/v2/employees', '/api/leaves', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/dashboard/week', '/api/holidays'].map(u => api(u)));
     const json = JSON.stringify([dash.rows, list, lv, us, of, pics, mine, hist, hol]);
     if (!force && (json === last || location.hash === '#add' || document.activeElement?.matches('input, select, textarea'))) return;
     const full = String(dash.lateAfter), hm = full.slice(0, 5); // ម៉ោង "យឺត" តាម .env (LATE_AFTER)
@@ -302,19 +304,19 @@
   const khKey = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
   // ក្រាហ្វ "7 ថ្ងៃធ្វើការចុងក្រោយ" ពីទិន្នន័យពិត
-  function drawBars() {
+  document.head.appendChild(Object.assign(document.createElement('style'), { textContent:
+    '.bar.dim{opacity:.35}.bar .bv{font-size:11px;font-weight:600;color:var(--muted);text-align:center;line-height:16px;min-height:16px}.bar-x span.dim{opacity:.45}' }));
+  function drawBars() { // ច័ន្ទ → សៅរ៍ នៃសប្តាហ៍នេះ
     if (!history) return;
-    const n = Math.max(1, total || history.employees || 1);
+    const n = Math.max(1, total || history.employees || 1), dow = lang === 'km' ? T.km.dow : T.en.dow;
+    const nameOf2 = d => dow[(new Date(d.date + 'T00:00').getDay() + 6) % 7];
     $('#bars').innerHTML = history.days.map(d => {
-      const isToday = d.date === history.today;
-      return `<div class="bar${isToday ? ' today' : ''}" title="${d.date} — ${L('On time', 'ទាន់ពេល')}: ${d.ontime} / ${L('Late', 'យឺត')}: ${d.late}">` +
+      const isToday = d.date === history.today, future = d.date > history.today, came = d.ontime + d.late;
+      return `<div class="bar${isToday ? ' today' : ''}${future || d.off ? ' dim' : ''}" title="${nameOf2(d)} ${d.date}${d.off ? ' · ' + L('Day off', 'ថ្ងៃឈប់សម្រាក') : ''} — ${L('On time', 'ទាន់ពេល')}: ${d.ontime} / ${L('Late', 'យឺត')}: ${d.late}">` +
+        `<span class="bv">${(future || (d.off && !came)) ? '' : came}</span>` +
         `<i class="b" style="height:${d.late / n * 100}%"></i><i class="a has-b" style="height:${d.ontime / n * 100}%"></i></div>`;
     }).join('');
-    const dow = lang === 'km' ? T.km.dow : T.en.dow;
-    $('#barx').innerHTML = history.days.map(d => {
-      const dt = new Date(d.date + 'T00:00');
-      return `<span class="${d.date === history.today ? 'today' : ''}">${dow[(dt.getDay() + 6) % 7]}</span>`;
-    }).join('');
+    $('#barx').innerHTML = history.days.map(d => `<span class="${d.date === history.today ? 'today' : (d.date > history.today || d.off) ? 'dim' : ''}">${nameOf2(d)}</span>`).join('');
   }
 
   // ពាក្យ​ប្រាប់ថា ថ្ងៃនេះជាថ្ងៃឈប់សម្រាក
@@ -342,17 +344,48 @@
   };
 
   // Report: ទាញយកជា CSV តាមចន្លោះថ្ងៃ (មួយជួរ = បុគ្គលិកម្នាក់ក្នុងមួយថ្ងៃធ្វើការ)
+  const REPORT_WARN_DAYS = 92; // ចន្លោះថ្ងៃវែងជាង ៣ ខែ => ព្រមាន
   const reportBox = () => {
-    const first = ymdOf(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    const today = ymdOf(new Date()), first = ymdOf(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
     return `<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">
-      <input class="inp" type="date" id="rp-a" style="width:150px" value="${first}">
-      <input class="inp" type="date" id="rp-b" style="width:150px" value="${ymdOf(new Date())}">
-      ${b('report', 0, L('Download report', 'ទាញយក Report'))}</span>`;
+      <label class="help">${L('From', 'ពី')} <input class="inp" type="date" id="rp-a" style="width:150px" max="${today}" value="${first}"></label>
+      <label class="help">${L('To', 'ដល់')} <input class="inp" type="date" id="rp-b" style="width:150px" max="${today}" value="${today}"></label>
+      ${b('report', 0, L('Download Excel', 'ទាញយក Excel'))}${b('reportcsv', 0, 'CSV', 1)}</span>
+      <div id="rp-note" class="help" style="flex-basis:100%;min-height:18px"></div>`;
   };
-  const downloadReport = () => {
-    const a = $('#rp-a')?.value, z = $('#rp-b')?.value;
-    if (!a || !z || z < a) return toast('', L('Check the dates', 'សូមពិនិត្យកាលបរិច្ឆេទ'));
-    location.href = `/api/reports/attendance?from=${a}&to=${z}`;
+  // ព្រមានភ្លាមៗពេលជ្រើសថ្ងៃ: ខុសលំដាប់ (ហាមទាញ) / ថ្ងៃអនាគត (រំលង) / វែងពេក (ព្រមាន)
+  const checkReport = () => {
+    const a = $('#rp-a')?.value, z = $('#rp-b')?.value, note = $('#rp-note');
+    if (!note) return true;
+    const today = ymdOf(new Date());
+    let msg = '', bad = false, warn = false;
+    if (!a || !z) { msg = L('Choose both dates.', 'សូមជ្រើសរើសកាលបរិច្ឆេទទាំងពីរ។'); bad = true; }
+    else if (z < a) { msg = L('The end date is before the start date.', 'ថ្ងៃបញ្ចប់នៅមុនថ្ងៃចាប់ផ្តើម។'); bad = true; }
+    else {
+      const n = Math.round((new Date(z) - new Date(a)) / 864e5) + 1;
+      if (n > 366) { msg = L('Choose at most one year.', 'សូមជ្រើសរើសមិនលើសពី ១ ឆ្នាំ។'); bad = true; }
+      else if (z > today) { msg = L('The end date is in the future. Days after today have no data, so the report stops at today.', 'ថ្ងៃបញ្ចប់ជាថ្ងៃអនាគត។ ថ្ងៃក្រោយថ្ងៃនេះមិនទាន់មានទិន្នន័យ ដូច្នេះ report នឹងឈប់ត្រឹមថ្ងៃនេះ។'); warn = true; }
+      else if (n > REPORT_WARN_DAYS) { msg = L(`${n} days selected. This is a large report and may take a moment.`, `បានជ្រើស ${n} ថ្ងៃ។ Report នេះធំ ហើយអាចចំណាយពេលបន្តិច។`); warn = true; }
+      else msg = `${n} ${L('days selected', 'ថ្ងៃបានជ្រើស')}`;
+    }
+    note.style.color = bad ? 'var(--danger-ink)' : warn ? 'var(--warn-ink)' : '';
+    note.textContent = (bad ? '⛔ ' : warn ? '⚠ ' : '') + msg;
+    $$('[data-x="report"],[data-x="reportcsv"]').forEach(x => { x.disabled = bad; });
+    return !bad;
+  };
+  document.addEventListener('input', ev => { if (ev.target.closest?.('#rp-a, #rp-b')) checkReport(); });
+  const downloadReport = async format => {
+    if (!checkReport()) return;
+    const a = $('#rp-a').value, today = ymdOf(new Date());
+    let z = $('#rp-b').value;
+    if (z > today) { z = today; $('#rp-b').value = z; checkReport(); toast('', L('End date moved back to today.', 'ថ្ងៃបញ្ចប់ត្រូវបានប្តូរមកថ្ងៃនេះ។')); }
+    try {
+      const r = await fetch(`/api/reports/attendance?from=${a}&to=${z}&format=${format}`);
+      if (r.status === 401) { location.replace('/login.html'); return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Error ' + r.status);
+      const url = URL.createObjectURL(await r.blob()), link = document.createElement('a');
+      link.href = url; link.download = `attendance_${a}_to_${z}.${format}`; link.click(); URL.revokeObjectURL(url);
+    } catch (e) { fail(e); }
   };
   // ប៊ូតុង "Export CSV" ចាស់ (ដែលបញ្ចេញតែទិន្នន័យថ្ងៃនេះក្នុង browser) => ទៅ Report ពិត
   window.addEventListener('click', ev => {
@@ -363,7 +396,7 @@
   }, true);
 
   Object.assign(actions, {
-    report: downloadReport,
+    report: () => downloadReport('xlsx'), reportcsv: () => downloadReport('csv'),
     addhol: key => {
       const title = prompt(L('Name of this day off (e.g. Company anniversary)', 'ឈ្មោះថ្ងៃឈប់សម្រាក (ឧ. ខួបក្រុមហ៊ុន)'));
       if (title === null) return;
@@ -377,7 +410,13 @@
     base2();
     drawBars(); drawDayOff();
     const act = $('#v-attendance .page-head .actions'); // ដាក់ប្រអប់ជ្រើសថ្ងៃក្បែរប៊ូតុង
-    if (act) act.innerHTML = reportBox();
+    if (act) { // ទុកថ្ងៃដែលអ្នកបានជ្រើស កុំឱ្យ reset ពេលទិន្នន័យ refresh
+      const keep = [$('#rp-a')?.value, $('#rp-b')?.value];
+      act.innerHTML = reportBox();
+      if (keep[0]) $('#rp-a').value = keep[0];
+      if (keep[1]) $('#rp-b').value = keep[1];
+      checkReport();
+    }
   };
 
   function fillProfile() {

@@ -1075,7 +1075,7 @@ $('#menuBtn').onclick=()=>document.body.classList.toggle('nav-open');
 $('#navScrim').onclick=()=>document.body.classList.remove('nav-open');
 $$('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;store.set('st-lang',lang);applyLang()});
 $('#themeBtn').onclick=()=>{const dark=setTheme();const n=dark?'light':'dark';setTheme(n);store.set('st-theme',n)};
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#gSearch').focus()}});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.code==='KeyK'||e.key.toLowerCase()==='k')){e.preventDefault();const s=$('#gSearch');s.focus();s.select()}else if(e.key==='Escape'&&document.activeElement===$('#gSearch'))$('#gSearch').blur()}); // e.code ដំណើរការទោះប្រើក្តារចុចខ្មែរ
 window.addEventListener('hashchange',route);
 
 function renderAll(){fillDepts();renderDash();renderCal();renderTeam();renderAdd();renderAcc();renderProfile();show((location.hash||'#dashboard').slice(1),true)}

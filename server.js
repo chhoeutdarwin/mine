@@ -457,6 +457,29 @@ app.get('/api/dashboard/history', adminOnly, wrap(async (req, res) => {
   });
 }));
 
+// ===== សប្តាហ៍នេះ: ច័ន្ទ → សៅរ៍ (ទិន្នន័យក្រាហ្វ Dashboard) =====
+app.get('/api/dashboard/week', adminOnly, wrap(async (req, res) => {
+  const [[t]] = await db.query('SELECT CURDATE() AS today');
+  const mon = addDays(parseYmd(t.today), -((parseYmd(t.today).getUTCDay() + 6) % 7));
+  const days = Array.from({ length: 6 }, (_, i) => fmtYmd(addDays(mon, i)));
+  const [hol] = await db.query(
+    "SELECT event_date FROM calendar_events WHERE type = 'holiday' AND event_date BETWEEN ? AND ?", [days[0], days[5]]);
+  const holidays = new Set(hol.map(h => h.event_date));
+  const [rows] = await db.query(
+    `SELECT a.work_date, COUNT(*) AS came, SUM(CASE WHEN ${isLateSql('a', 'e')} THEN 1 ELSE 0 END) AS late
+     FROM attendance a JOIN employees e ON e.id = a.employee_id
+     WHERE a.check_in IS NOT NULL AND a.work_date BETWEEN ? AND ? GROUP BY a.work_date`, [days[0], days[5]]);
+  const byDate = new Map(rows.map(r => [r.work_date, r]));
+  const [[c]] = await db.query('SELECT COUNT(*) AS n FROM employees WHERE active = 1');
+  res.json({
+    today: t.today, employees: c.n,
+    days: days.map(date => {
+      const r = byDate.get(date), late = r ? Number(r.late) : 0, came = r ? Number(r.came) : 0;
+      return { date, ontime: came - late, late, off: holidays.has(date) };
+    }),
+  });
+}));
+
 // ===== Public holidays / days off (Admin ប៉ុណ្ណោះ) — stored in calendar_events =====
 app.get('/api/holidays', adminOnly, wrap(async (req, res) => {
   const [rows] = await db.query(
@@ -528,6 +551,30 @@ app.get('/api/reports/attendance', adminOnly, wrap(async (req, res) => {
       lines.push([date, 'ST-' + String(e.id).padStart(4, '0'), e.name, e.name_kh, e.dept,
         a ? hm(a.check_in) : '', a ? hm(a.check_out) : '', status, a ? a.check_in_method || '' : '']);
     }
+  }
+  if (req.query.format === 'xlsx') { // Excel ពិត: ទទឹងជួរត្រឹមត្រូវ កាលបរិច្ឆេទជាថ្ងៃខែពិត មិនបាត់ជា ########
+    let ExcelJS;
+    try { ExcelJS = require('exceljs'); } catch (e) {
+      return res.status(501).json({ error: 'Excel export needs one more package. Run: npm install exceljs  then restart the server.' });
+    }
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Attendance', { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = [17, 12, 24, 24, 20, 11, 11, 16, 10].map(width => ({ width }));
+    const fills = { Late: 'FFFDF1D3', Absent: 'FFFDE8E8', 'Not checked in': 'FFFDE8E8', 'On leave': 'FFE7EDF5' };
+    const head = ws.addRow(lines[0]);
+    head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    head.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F1B2D' } }; });
+    for (const r of lines.slice(1)) {
+      const row = ws.addRow([parseYmd(r[0]), ...r.slice(1)]);
+      row.getCell(1).numFmt = 'ddd dd mmm yyyy';
+      if (fills[r[7]]) row.getCell(8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fills[r[7]] } };
+    }
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 9 } };
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="attendance_${from}_to_${to}.xlsx"`,
+    });
+    await wb.xlsx.write(res);
+    return res.end();
   }
   res.set({
     'Content-Type': 'text/csv; charset=utf-8',
