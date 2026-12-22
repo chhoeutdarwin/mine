@@ -74,6 +74,10 @@ app.get('/', wrap(async (req, res) => {
 }));
 app.get('/index.html', (req, res) => res.redirect('/'));
 app.get('/me.html', (req, res) => res.redirect('/'));
+// Login background video (ស្ថិតក្នុង src/)
+app.get('/view.png', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'view.png'));
+});
 app.use(express.static(path.join(__dirname, 'public'), { index: false, dotfiles: 'deny' }));
 
 // ===== Helpers សិទ្ធិ =====
