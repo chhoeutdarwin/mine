@@ -131,7 +131,7 @@
 
       <div id="loginError" class="msg" role="alert" hidden></div>
 
-      <form id="loginForm" novalidate>
+      <form id="loginForm" method="post" action="/api/login" novalidate>
         <div class="f">
           <label for="username" id="lblUser">Username</label>
           <div class="box">
@@ -163,10 +163,10 @@
   <script>
     const words = {
       en: { heroT:'Welcome <em>back.</em>', heroS:'to the Staff Tracker system', title:'Sign in', subtitle:'Choose your portal and sign in.', employee:'Employee', admin:'Admin', username:'Username', password:'Password', submit:'Sign in', busy:'Signing in…', language:'ខ្មែរ', caps:'Caps Lock is on', show:'Show password', hide:'Hide password',
-        required:'Enter your username and password.', network:'Could not connect to the server. Check your connection and try again.',
+        required:'Please enter your username and password.', needUser:'Please enter your username.', needPass:'Please enter your password.', failed:'Sign in failed. Please try again.', network:'Could not connect to the server. Check your connection and try again.',
         cookie:'Signed in, but the browser did not keep the session cookie. Allow cookies for this site (Brave Shields / HTTPS settings) and retry.', notAdmin:'This account is not an Admin. Use the Employee tab.', notEmployee:'This is an Admin account. Use the Admin tab.' },
       km: { heroT:'សូមស្វាគមន៍ <em>ត្រឡប់មកវិញ</em>', heroS:'ចូលប្រព័ន្ធ Staff Tracker', title:'ចូលគណនី', subtitle:'ជ្រើសរើសផ្នែករបស់អ្នក ហើយចូលគណនី។', employee:'បុគ្គលិក', admin:'អ្នកគ្រប់គ្រង', username:'ឈ្មោះអ្នកប្រើ', password:'ពាក្យសម្ងាត់', submit:'ចូល', busy:'កំពុងចូល…', language:'English', caps:'Caps Lock កំពុងបើក', show:'បង្ហាញពាក្យសម្ងាត់', hide:'លាក់ពាក្យសម្ងាត់',
-        required:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។',
+        required:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។', needUser:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ។', needPass:'សូមបញ្ចូលពាក្យសម្ងាត់។', failed:'ចូលគណនីមិនបានទេ។ សូមព្យាយាមម្ដងទៀត។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។',
         cookie:'ចូលបានហើយ ប៉ុន្តែ browser មិនរក្សា cookie ទេ។ សូមអនុញ្ញាត cookie សម្រាប់គេហទំព័រនេះ (Brave Shields) ហើយសាកម្តងទៀត។', notAdmin:'គណនីនេះមិនមែនជា Admin ទេ។ សូមប្រើផ្ទាំង «បុគ្គលិក»។', notEmployee:'នេះជាគណនី Admin។ សូមប្រើផ្ទាំង «អ្នកគ្រប់គ្រង»។' }
     };
     const $ = id => document.getElementById(id);
@@ -212,10 +212,6 @@
 
     $('roles').addEventListener('click', e => { const b = e.target.closest('button[data-role]'); if (b) { setRole(b.dataset.role); $('username').focus(); } });
     $('languageButton').addEventListener('click', () => setLanguage(lang === 'en' ? 'km' : 'en'));
-    $('themeButton').addEventListener('click', () => {
-      const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = t; localStorage.setItem('st_theme', t);
-    });
     $('eye').addEventListener('click', () => {
       const p = $('password'); p.type = p.type === 'password' ? 'text' : 'password'; setLanguage(lang);
     });
@@ -236,7 +232,12 @@
       const form = event.currentTarget;
       const button = $('loginButton');
       $('loginError').hidden = true;
-      if (!form.username.value.trim() || !form.password.value) return showError(words[lang].required);
+      const noUser = !form.username.value.trim(), noPass = !form.password.value;
+      if (noUser || noPass) {
+        showError(words[lang][noUser && noPass ? 'required' : noUser ? 'needUser' : 'needPass']);
+        (noUser ? form.username : form.password).focus();
+        return;
+      }
       button.disabled = true; button.classList.add('busy');
       $('btnText').textContent = words[lang].busy;
       let redirecting = false;
@@ -247,7 +248,7 @@
           body:JSON.stringify({ username: form.username.value, password: form.password.value })
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || words[lang].required);
+        if (!response.ok) throw new Error(result.error || words[lang].failed);
 
         // បញ្ជាក់ថា Session ត្រូវបានរក្សា (cookie) មុនចូល
         const meRes = await fetch(CONFIG.api.me, { credentials:'same-origin', cache:'no-store' }).catch(() => null);
