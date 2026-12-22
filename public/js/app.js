@@ -410,14 +410,14 @@ function drawLeave() {
   const stName = { Pending: t('lvPending'), Approved: t('lvApproved'), Rejected: t('lvRejected') };
   const stCls = { Pending: 'late', Approved: 'ok', Rejected: 'absent' };
   const today = dash ? dash.today : ymd(new Date());
-  const row = l => `<tr><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td>${esc(l.reason || '')}</td>
+  const row = l => `<tr><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td>${esc(l.reason || '')}${l.guarantor_name ? `<br><small style="color:var(--muted)">🤝 ${esc(l.guarantor_name)}${l.guarantor_phone ? ' · ' + esc(l.guarantor_phone) : ''}${l.handover_to ? ' · ' + esc(l.handover_to) : ''}</small>` : ''}</td>
     <td><span class="chip ${stCls[l.status]}">${stName[l.status]}</span></td>
     <td class="r"><span class="row-act">${l.status === 'Pending' ? `<button class="btn sm" data-x="approve" data-id="${l.id}">${t('approve')}</button> <button class="btn ghost sm" data-x="reject" data-id="${l.id}">${t('reject')}</button>` : ''}
       <button class="mini del" data-x="lvdel" data-id="${l.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`;
   $('#v-leave').innerHTML = `<div class="page-head"><div><h2>${t('t_leave')}</h2><p>${t('s_leave')}</p></div></div>
     <div class="card"><div class="toolbar">
       <select class="sel" id="lv-e">${E.map(e => `<option value="${e.num}">${esc(nameOf(e))}</option>`).join('')}</select>
-      <select class="sel" id="lv-t">${['Annual', 'Sick', 'Unpaid', 'Other'].map(x => `<option value="${x}">${leaveName(x)}</option>`).join('')}</select>
+      <select class="sel" id="lv-t">${['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'].map(x => `<option value="${x}">${leaveName(x)}</option>`).join('')}</select>
       <input class="inp" style="width:160px" type="date" id="lv-a" value="${today}"><input class="inp" style="width:160px" type="date" id="lv-b" value="${today}">
       <input class="inp" style="width:220px;flex:1" id="lv-r" maxlength="200" placeholder="${t('phReason')}"><button class="btn" data-x="leave">${t('lvReq')}</button></div></div>
     <div class="card"><div class="toolbar"><div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${leaveFilter === f ? 'on' : ''}" data-x="lvfilter" data-id="${f}">${f === 'all' ? t('lvAll') : stName[f]}</button>`).join('')}</div></div>

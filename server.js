@@ -74,7 +74,7 @@ app.get('/', wrap(async (req, res) => {
 }));
 app.get('/index.html', (req, res) => res.redirect('/'));
 app.get('/me.html', (req, res) => res.redirect('/'));
-// Login background video (ស្ថិតក្នុង src/)
+// Login background image (ស្ថិតក្នុង src/)
 app.get('/view.png', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'view.png'));
 });
@@ -86,7 +86,23 @@ const canAct = (req, id) => isAdmin(req) || Number(id) === req.user.employeeId; 
 const adminOnly = (req, res, next) =>
   isAdmin(req) ? next() : res.status(403).json({ error: 'Admins only' });
 
-const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Other'];
+const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'];
+const GUARANTOR_FROM_DAYS = 3; // ច្បាប់លើសពីចំនួនថ្ងៃនេះ ត្រូវមានអ្នកធានា (ឈ្មោះ + លេខទូរស័ព្ទ)
+
+// Leave: បន្ថែម column អ្នកធានា ដោយស្វ័យប្រវត្តិ (ដំណើរការម្តង ពេល start)
+(async () => {
+  const cols = {
+    guarantor_name: 'VARCHAR(100)', guarantor_relation: 'VARCHAR(40)', guarantor_phone: 'VARCHAR(30)',
+    handover_to: 'VARCHAR(100)', contact_phone: 'VARCHAR(30)',
+  };
+  try {
+    const [have] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leave_requests'");
+    const names = new Set(have.map(r => r.COLUMN_NAME));
+    for (const [c, def] of Object.entries(cols))
+      if (!names.has(c)) await db.query(`ALTER TABLE leave_requests ADD COLUMN ${c} ${def} NULL`);
+  } catch (e) { console.error('leave columns:', e.message); }
+})();
 // LATE_AFTER ក្នុង .env (ឧ. 08:15)។ 08:15:00 => ទាន់ពេល, 08:15:01 => យឺត (សម្រាប់កាលវិភាគ 08:00-17:00)
 // កាលវិភាគផ្សេងៗ: ពេលអនុគ្រោះដូចគ្នា (09:00-18:00 => 09:15:00), "Shift" => មិនដែលយឺត
 const LATE_AFTER = R.parseLateAfter(process.env.LATE_AFTER);
@@ -406,7 +422,8 @@ app.post('/api/office/qr/regenerate', adminOnly, wrap(async (req, res) => {
 app.get('/api/leaves', wrap(async (req, res) => {
   const admin = isAdmin(req);
   const [rows] = await db.query(
-    `SELECT l.id, l.employee_id, e.name, l.leave_type, l.start_date, l.end_date, l.reason, l.status
+    `SELECT l.id, l.employee_id, e.name, l.leave_type, l.start_date, l.end_date, l.reason, l.status,
+            l.guarantor_name, l.guarantor_relation, l.guarantor_phone, l.handover_to, l.contact_phone
      FROM leave_requests l JOIN employees e ON e.id=l.employee_id
      ${admin ? '' : 'WHERE l.employee_id = ?'} ORDER BY l.id DESC`,
     admin ? [] : [req.user.employeeId]);
@@ -430,9 +447,18 @@ app.post('/api/leaves', wrap(async (req, res) => {
     "SELECT 1 FROM leave_requests WHERE employee_id = ? AND status <> 'Rejected' AND start_date <= ? AND end_date >= ? LIMIT 1",
     [empId, b.end_date, b.start_date]);
   if (clash.length) throw httpError(409, 'These dates overlap another leave request', 'OVERLAP');
+  const txt = (v, n) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, n) || null;
+  const tel = v => String(v ?? '').replace(/[^\d+\s-]/g, '').trim().slice(0, 30) || null;
+  const rel = ['Family', 'Friend', 'Colleague', 'Supervisor', 'Other'].includes(b.guarantor_relation) ? b.guarantor_relation : null;
+  const gName = txt(b.guarantor_name, 100), gPhone = tel(b.guarantor_phone);
+  const days = Math.round((new Date(b.end_date) - new Date(b.start_date)) / 864e5) + 1;
+  if (!isAdmin(req) && days > GUARANTOR_FROM_DAYS && (!gName || !gPhone))
+    throw httpError(400, `Leave longer than ${GUARANTOR_FROM_DAYS} days needs a guarantor (name and phone)`, 'GUARANTOR_REQUIRED');
   await db.query(
-    'INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, reason) VALUES (?,?,?,?,?)',
-    [empId, type, b.start_date, b.end_date, reason]);
+    `INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, reason,
+       guarantor_name, guarantor_relation, guarantor_phone, handover_to, contact_phone)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    [empId, type, b.start_date, b.end_date, reason, gName, rel, gPhone, txt(b.handover_to, 100), tel(b.contact_phone)]);
   res.status(201).json({ ok: true });
 }));
 

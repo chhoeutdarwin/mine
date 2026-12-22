@@ -32,6 +32,7 @@ CREATE TABLE attendance (
 CREATE TABLE leave_requests (
   id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NOT NULL, leave_type VARCHAR(30) NOT NULL DEFAULT 'Annual',
   start_date DATE NOT NULL, end_date DATE NOT NULL, reason VARCHAR(255),
+  guarantor_name VARCHAR(100), guarantor_relation VARCHAR(40), guarantor_phone VARCHAR(30), handover_to VARCHAR(100), contact_phone VARCHAR(30),
   status ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE);
 CREATE TABLE login_logs (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
