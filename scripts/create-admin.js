@@ -8,10 +8,12 @@ const bcrypt = require('bcryptjs');
 
 (async () => {
   const [, , username, password] = process.argv;
-  if (!username || !password || password.length < 8 || password.length > 72 || !/^[A-Za-z0-9_.-]{3,30}$/.test(username)) {
-    console.log("Usage: node create-admin.js <username 3-30 chars> '<password, 8-72 characters>'");
+  if (!username || !password || password.length < 10 || password.length > 72 || !/^[A-Za-z0-9_.-]{3,30}$/.test(username)) {
+    console.log("Usage: node create-admin.js <username 3-30 chars> '<password, 10-72 characters>'");
     process.exit(1);
   }
+  const w = require('../src/passwords').weakness(password, username);
+  if (w) { console.log('Weak password: ' + w); process.exit(1); }
   const db = await mysql.createConnection({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT) || 3306,
     user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME,

@@ -189,7 +189,7 @@
     }
 
     $('languageButton').addEventListener('click', () => setLanguage(lang === 'en' ? 'km' : 'en'));
-    $('themeButton').addEventListener('click', () => {
+    if ($('themeButton')) $('themeButton').addEventListener('click', () => {
       const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = t; localStorage.setItem('st_theme', t);
     });
