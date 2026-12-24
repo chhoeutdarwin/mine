@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const MySQLStore = require('express-mysql-session')(session);
 const QRCode = require('qrcode');
 const R = require('./src/rules');
+const PW = require('./src/passwords');
 
 // SESSION_SECRET = ពាក្យសម្ងាត់សម្រាប់ចុះហត្ថលេខា Cookie (ដាក់ក្នុង .env)
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
@@ -66,17 +67,31 @@ const wrap = fn => (req, res, next) =>
   });
 
 // ===== Frontend =====
-// "/" ត្រូវ Login សិន បើមិនទាន់ក៏ទៅទំព័រ Login
-app.get('/', wrap(async (req, res) => {
-  if (!req.session.userId) return res.redirect('/login.html');
+// ទំព័រតាមតួនាទីពិតក្នុង DB: /admin (admin) · /employee (employee) · "/" បញ្ជូនតាមតួនាទី
+const homeFor = role => (role === 'admin' ? '/admin' : '/employee');
+async function roleOf(req) {
+  if (!req.session.userId) return null;
   const [[u]] = await db.query('SELECT role FROM users WHERE id = ?', [req.session.userId]);
-  res.sendFile(path.join(__dirname, 'public', u && u.role === 'admin' ? 'index.html' : 'me.html'));
+  return u ? u.role : null;
+}
+const page = (role, file) => wrap(async (req, res) => {
+  const r = await roleOf(req);
+  if (!r) return res.redirect('/login.html');
+  if (r !== role) return res.redirect(homeFor(r)); // តួនាទីខុស => ទៅទំព័រត្រឹមត្រូវ
+  res.sendFile(path.join(__dirname, 'public', file));
+});
+app.get('/', wrap(async (req, res) => {
+  const r = await roleOf(req);
+  res.redirect(r ? homeFor(r) : '/login.html');
 }));
+app.get(/^\/admin(\/.*)?$/, page('admin', 'index.html'));
+app.get(/^\/employee(\/.*)?$/, page('employee', 'me.html'));
 app.get('/index.html', (req, res) => res.redirect('/'));
 app.get('/me.html', (req, res) => res.redirect('/'));
 // Login background image (ស្ថិតក្នុង src/)
-app.get('/view.png', (req, res) => {
-  res.sendFile(path.join(__dirname, 'src', 'view.png'));
+app.get('/bg.png', (req, res) => {
+  const f = path.join(__dirname, 'src', 'image.png');
+  res.sendFile(f, err => { if (err && !res.headersSent) res.status(404).end(); });
 });
 app.use(express.static(path.join(__dirname, 'public'), { index: false, dotfiles: 'deny' }));
 
@@ -85,24 +100,12 @@ const isAdmin = req => req.user.role === 'admin';
 const canAct = (req, id) => isAdmin(req) || Number(id) === req.user.employeeId; // Admin ឬខ្លួនឯង
 const adminOnly = (req, res, next) =>
   isAdmin(req) ? next() : res.status(403).json({ error: 'Admins only' });
+const requireRole = (...roles) => (req, res, next) =>
+  roles.includes(req.user.role) ? next() : res.status(403).json({ error: 'Forbidden' });
 
 const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'];
 const GUARANTOR_FROM_DAYS = 3; // ច្បាប់លើសពីចំនួនថ្ងៃនេះ ត្រូវមានអ្នកធានា (ឈ្មោះ + លេខទូរស័ព្ទ)
 
-// Leave: បន្ថែម column អ្នកធានា ដោយស្វ័យប្រវត្តិ (ដំណើរការម្តង ពេល start)
-(async () => {
-  const cols = {
-    guarantor_name: 'VARCHAR(100)', guarantor_relation: 'VARCHAR(40)', guarantor_phone: 'VARCHAR(30)',
-    handover_to: 'VARCHAR(100)', contact_phone: 'VARCHAR(30)',
-  };
-  try {
-    const [have] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leave_requests'");
-    const names = new Set(have.map(r => r.COLUMN_NAME));
-    for (const [c, def] of Object.entries(cols))
-      if (!names.has(c)) await db.query(`ALTER TABLE leave_requests ADD COLUMN ${c} ${def} NULL`);
-  } catch (e) { console.error('leave columns:', e.message); }
-})();
 // LATE_AFTER ក្នុង .env (ឧ. 08:15)។ 08:15:00 => ទាន់ពេល, 08:15:01 => យឺត (សម្រាប់កាលវិភាគ 08:00-17:00)
 // កាលវិភាគផ្សេងៗ: ពេលអនុគ្រោះដូចគ្នា (09:00-18:00 => 09:15:00), "Shift" => មិនដែលយឺត
 const LATE_AFTER = R.parseLateAfter(process.env.LATE_AFTER);
@@ -111,7 +114,17 @@ const rules = R.createRules({ lateAfter: LATE_AFTER, workDays: WORK_DAYS });
 console.log('Late after ' + LATE_AFTER + ' (08:00 shift) · working days: ' + [...WORK_DAYS].sort().join(','));
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
-const goodPassword = p => typeof p === 'string' && p.length >= 8 && p.length <= 72;
+const goodPassword = p => typeof p === 'string' && p.length >= 10 && p.length <= 72;
+// ពិនិត្យ Password: ខ្លី/ងាយ/មានឈ្មោះអ្នកប្រើ/ធ្លាប់លេចធ្លាយ (HIBP)
+async function checkPassword(password, username) {
+  if (!goodPassword(password)) throw httpError(400, PW.weakness(password, username) || 'Password must be 10-72 characters', 'BAD_PASSWORD');
+  const w = PW.weakness(password, username);
+  if (w) throw httpError(400, w, 'WEAK_PASSWORD');
+  if (await PW.leaked(password)) throw httpError(400, 'This password appeared in a public data breach. Choose another one.', 'LEAKED_PASSWORD');
+}
+// ចេញពី session ផ្សេងៗរបស់គណនី (ក្រោយប្តូរ/កំណត់ Password ឬលុប)
+const killSessions = (userId, exceptSid) =>
+  db.query("DELETE FROM sessions WHERE JSON_UNQUOTE(JSON_EXTRACT(data,'$.userId')) = ? AND session_id <> ?", [String(userId), exceptSid || '']).catch(e => console.error(e.message));
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12); // ឱ្យពេល Login ខុសមានល្បឿនដូចគ្នា
 const today = async () => (await db.query('SELECT CURDATE() AS d'))[0][0].d; // ថ្ងៃនេះតាមម៉ោងកម្ពុជា
 const hm = t => String(t || '').slice(0, 5);
@@ -123,7 +136,7 @@ const logEvent = (userId, action) =>
 // បង្កើតគណនី (ប្រើក្នុង API គណនី និងពេលបង្កើតបុគ្គលិកជាមួយគណនី)។ conn = connection ឬ db
 async function createUser(conn, { username, password, role, employeeId, mustChange = true }) {
   if (!USERNAME_RE.test(username || '')) throw httpError(400, 'Username: 3-30 characters (letters, numbers, . _ -)', 'BAD_USERNAME');
-  if (!goodPassword(password)) throw httpError(400, 'Password must be 8-72 characters', 'BAD_PASSWORD');
+  await checkPassword(password, username);
   if (!['admin', 'employee'].includes(role)) throw httpError(400, 'Bad role', 'BAD_ROLE');
   if (role === 'employee' && !employeeId) throw httpError(400, 'Choose an employee for this account', 'NEED_EMPLOYEE');
   const [r] = await conn.query(
@@ -147,7 +160,7 @@ const loginLimiter = rateLimit({
 app.post('/api/login', loginLimiter, wrap(async (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
-  const [rows] = await db.query('SELECT id, password_hash FROM users WHERE username = ?', [username]);
+  const [rows] = await db.query('SELECT id, role, password_hash FROM users WHERE username = ?', [username]);
   const u = rows[0];
   const ok = await bcrypt.compare(password, u ? u.password_hash : DUMMY_HASH);
   if (!u || !ok) return res.status(401).json({ error: 'Wrong username or password' });
@@ -155,7 +168,7 @@ app.post('/api/login', loginLimiter, wrap(async (req, res) => {
   req.session.regenerate(err => {
     if (err) { console.error(err); return res.status(500).json({ error: 'Server error' }); }
     req.session.userId = u.id;
-    res.json({ ok: true });
+    res.json({ ok: true, role: u.role, redirect: homeFor(u.role) }); // តួនាទីមកពី DB ប៉ុណ្ណោះ
   });
 }));
 
@@ -196,14 +209,15 @@ app.get('/api/me', (req, res) => res.json(req.user));
 // ប្តូរ Password ខ្លួនឯង
 app.post('/api/me/password', wrap(async (req, res) => {
   const { current, password } = req.body;
-  if (!goodPassword(password)) throw httpError(400, 'New password must be 8-72 characters', 'BAD_PASSWORD');
   const [rows] = await db.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
   if (!(await bcrypt.compare(String(current || ''), rows[0].password_hash)))
     throw httpError(400, 'Current password is wrong', 'WRONG_CURRENT');
   if (password === current) throw httpError(400, 'New password must be different from the current one', 'SAME_PASSWORD');
+  await checkPassword(password, req.user.username);
   await db.query('UPDATE users SET password_hash = ?, must_change_password = 0, password_changed_at = NOW() WHERE id = ?',
     [await bcrypt.hash(password, 12), req.user.id]);
   logEvent(req.user.id, 'password_change');
+  await killSessions(req.user.id, req.sessionID);
   res.json({ ok: true });
 }));
 
@@ -229,14 +243,17 @@ app.post('/api/users', adminOnly, wrap(async (req, res) => {
 
 // កំណត់ពាក្យសម្ងាត់ឡើងវិញ: ដោះសោគណនីដែរ ហើយអ្នកនោះត្រូវប្តូរក្នុងការចូលលើកក្រោយ (លើកលែងខ្លួនឯង)
 app.post('/api/users/:id/reset-password', adminOnly, wrap(async (req, res) => {
-  if (!goodPassword(req.body.password)) throw httpError(400, 'Password must be 8-72 characters', 'BAD_PASSWORD');
   const id = Number(req.params.id);
+  const [[tu]] = await db.query('SELECT username FROM users WHERE id = ?', [id]);
+  if (!tu) throw httpError(404, 'Account not found', 'NO_USER');
+  await checkPassword(req.body.password, tu.username);
   const [r] = await db.query(
     `UPDATE users SET password_hash = ?, must_change_password = ?, status = 'active', failed_attempts = 0,
        password_changed_at = NOW() WHERE id = ?`,
     [await bcrypt.hash(req.body.password, 12), id === req.user.id ? 0 : 1, id]);
   if (!r.affectedRows) throw httpError(404, 'Account not found', 'NO_USER');
   logEvent(id, 'password_change');
+  if (id !== req.user.id) await killSessions(id);
   res.json({ ok: true });
 }));
 
@@ -246,6 +263,7 @@ app.delete('/api/users/:id', adminOnly, wrap(async (req, res) => {
   const [[n]] = await db.query("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'");
   if (t && t.role === 'admin' && n.n <= 1) throw httpError(400, 'Keep at least one admin', 'LAST_ADMIN');
   await db.query('DELETE FROM users WHERE id = ?', [req.params.id]);
+  await killSessions(req.params.id);
   res.json({ ok: true });
 }));
 
@@ -501,6 +519,7 @@ require('./src/employees')(app, db, ctx);
 require('./src/photo')(app, db, ctx);
 
 // API មិនស្គាល់ និងកំហុសទូទៅ ឆ្លើយជា JSON
+app.use('/api/admin', requireRole('admin')); // API ថ្មីក្រោម /api/admin/* ត្រូវការ admin ជានិច្ច
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Bad request' });
@@ -534,6 +553,10 @@ async function migrate() {
     check_in_method: 'VARCHAR(10) NULL', check_in_dist: 'SMALLINT NULL',
     check_out_method: 'VARCHAR(10) NULL', check_out_dist: 'SMALLINT NULL',
   })) await ensureColumn('attendance', name, def);
+  for (const [name, def] of Object.entries({ // អ្នកធានា/សាក្សី នៅលើសំណើច្បាប់
+    guarantor_name: 'VARCHAR(100) NULL', guarantor_relation: 'VARCHAR(40) NULL', guarantor_phone: 'VARCHAR(30) NULL',
+    handover_to: 'VARCHAR(100) NULL', contact_phone: 'VARCHAR(30) NULL',
+  })) await ensureColumn('leave_requests', name, def);
   await ensureColumn('employees', 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1'); // លុបបែប "ឈប់ធ្វើការ" រក្សាប្រវត្តិ
   await ensureColumn('employees', 'left_date', 'DATE NULL');
   await ensureColumn('users', 'must_change_password', 'BOOLEAN NOT NULL DEFAULT FALSE');
@@ -544,7 +567,13 @@ async function migrate() {
   await calendar.seedHolidays();
 }
 
+app.get('/healthz', async (req, res) => { try { await db.query('SELECT 1'); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); } });
+process.on('unhandledRejection', e => console.error('Unhandled rejection:', e));
 const port = process.env.PORT || 3000;
 migrate()
-  .then(() => app.listen(port, () => console.log(`Running at http://localhost:${port}`)))
+  .then(() => {
+    const srv = app.listen(port, () => console.log(`Running at http://localhost:${port}`));
+    const stop = () => srv.close(() => db.end().finally(() => process.exit(0)));
+    process.on('SIGTERM', stop); process.on('SIGINT', stop);
+  })
   .catch(err => { console.error('Database setup failed:', err.message); process.exit(1); });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1424">
   <title>Sign in · Staff Tracker</title>
-  <link rel="icon" href="/logo.svg?v=2">
+  <link rel="icon" href="/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@800;900&family=Kantumruy+Pro:wght@600;700&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
 
     /* ===== Video background (loop) ===== */
     .bg{position:fixed;inset:0;z-index:0;background:var(--navy)}
-    .bg .pic{position:absolute;inset:-2%;background:url('/view.png') center/cover no-repeat;animation:zoom 28s ease-in-out infinite alternate;will-change:transform}
+    .bg .pic{position:absolute;inset:-2%;background:url('/bg.png') center/cover no-repeat;animation:zoom 28s ease-in-out infinite alternate;will-change:transform}
     @keyframes zoom{from{transform:scale(1)}to{transform:scale(1.07)}}
     /* ងងឹតខាងឆ្វេង (កន្លែង form) ហើយទុកខាងស្តាំឲ្យឃើញ video ច្បាស់ */
     .bg::after{content:"";position:absolute;inset:0;background:
@@ -26,7 +26,6 @@
     .shell{position:relative;z-index:1;min-height:100vh;min-height:100dvh;display:grid;align-items:center;justify-items:start;padding:32px clamp(20px,8vw,150px)}
     .card{width:min(420px,100%);padding:34px 32px 24px;border-radius:26px;background:linear-gradient(160deg,rgba(18,30,54,.62),rgba(10,18,34,.72));border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);box-shadow:0 40px 90px rgba(0,0,0,.5),0 0 0 1px rgba(45,212,191,.06),inset 0 1px 0 rgba(255,255,255,.14);animation:rise .8s cubic-bezier(.2,.8,.2,1) both;position:relative}
     .card::before{content:"";position:absolute;left:32px;right:32px;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--teal),var(--gold),transparent);opacity:.85}
-    .card[data-role=admin]::before{background:linear-gradient(90deg,transparent,var(--gold),#fff3c4,transparent)}
     /* ===== Big headline (ស្ទីលដូច "Ready for quiet?") ===== */
     .welcome{position:fixed;z-index:1;right:clamp(24px,6vw,110px);top:50%;transform:translateY(-52%);max-width:min(660px,50vw);text-align:left;color:#fff;animation:fadeIn 1.1s .25s both}
     @keyframes fadeIn{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:none}}
@@ -41,14 +40,11 @@
     .brand img{object-fit:contain;filter:drop-shadow(0 4px 14px rgba(245,184,0,.45))}
     h1{margin:0 0 6px;font-size:28px;letter-spacing:-.025em;line-height:1.2;color:#fff}
     .sub{margin:0 0 20px;color:#a9b6cc;line-height:1.6}
-
-    /* ===== Role tabs ===== */
-    .roles{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;margin-bottom:22px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
-    .roles button{position:relative;z-index:1;height:42px;border-radius:11px;color:#b8c4d8;font-weight:600;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:8px;transition:color .25s;background:none;border:0;cursor:pointer}
-    .roles button[aria-selected=true]{color:#06231f}
-    .roles .pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:11px;background:linear-gradient(135deg,var(--teal),#14b8a6);box-shadow:0 6px 18px rgba(45,212,191,.35);transition:transform .35s cubic-bezier(.3,.9,.3,1),background .35s,box-shadow .35s}
-    .roles[data-role=admin] .pill{transform:translateX(100%);background:linear-gradient(135deg,var(--gold),#c9971c);box-shadow:0 6px 18px rgba(224,179,58,.35)}
-    .roles svg{width:17px;height:17px;flex:none}
+    .ferr{margin-top:6px;font-size:12.5px;font-weight:600;color:#ffb4b9;display:flex;align-items:center;gap:6px}
+    .ferr::before{content:"!";display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#ff6b73;color:#2a0508;font-size:11px;font-weight:800;flex:none}
+    .ferr[hidden]{display:none}
+    .box input[aria-invalid=true]{border-color:#ff6b73;box-shadow:0 0 0 4px rgba(255,107,115,.16)}
+    .box.shake{animation:shake .4s}
 
     /* ===== Fields ===== */
     .f{margin-bottom:16px}
@@ -59,15 +55,13 @@
     .box input::placeholder{color:#6f809c}
     .box input:focus{border-color:var(--accent-c,var(--teal));background:rgba(255,255,255,.1);box-shadow:0 0 0 4px rgba(45,212,191,.18)}
     .box:focus-within>svg.ic{color:var(--accent-c,var(--teal))}
-    [data-role=admin]{--accent-c:var(--gold)}
-    .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#8fa0bb;background:none;border:0;cursor:pointer}
+        .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#8fa0bb;background:none;border:0;cursor:pointer}
     .eye:hover{color:#fff;background:rgba(255,255,255,.08)}
     .eye svg{width:19px;height:19px}
     .hint{display:none;margin-top:6px;font-size:12px;color:var(--gold)}
     .hint.on{display:block}
 
     .submit{width:100%;height:52px;margin-top:6px;border-radius:14px;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:#06231f;background:linear-gradient(135deg,var(--teal),#14b8a6);box-shadow:0 10px 26px rgba(45,212,191,.35);transition:transform .12s,box-shadow .2s,filter .2s,background .3s;display:flex;align-items:center;justify-content:center;gap:10px}
-    .submit.admin{color:#2b1d00;background:linear-gradient(135deg,var(--gold),#c9971c);box-shadow:0 10px 26px rgba(224,179,58,.35)}
     .submit:hover{filter:brightness(1.07);box-shadow:0 14px 32px rgba(45,212,191,.45)}
     .submit:active{transform:scale(.98)}
     .submit:disabled{opacity:.7;cursor:wait}
@@ -111,43 +105,33 @@
   <main class="shell">
     <section class="card" aria-labelledby="loginTitle">
       <a class="brand" href="/" aria-label="Staff Tracker home">
-        <img src="/logo.svg?v=2" width="46" height="46" alt="">
+        <img src="/logo.svg" width="46" height="46" alt="">
         <span>Staff Tracker</span>
       </a>
       <h1 id="loginTitle">Sign in</h1>
-      <p class="sub" id="loginSubtitle">Choose your portal and sign in.</p>
-
-      <div class="roles" id="roles" data-role="employee" role="tablist">
-        <span class="pill"></span>
-        <button type="button" role="tab" id="tabEmployee" data-role="employee" aria-selected="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-          <span data-t="employee">Employee</span>
-        </button>
-        <button type="button" role="tab" id="tabAdmin" data-role="admin" aria-selected="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-          <span data-t="admin">Admin</span>
-        </button>
-      </div>
+      <p class="sub" id="loginSubtitle">Sign in to continue.</p>
 
       <div id="loginError" class="msg" role="alert" hidden></div>
 
-      <form id="loginForm" method="post" action="/api/login" novalidate>
+      <form id="loginForm" novalidate onsubmit="return false">
         <div class="f">
           <label for="username" id="lblUser">Username</label>
           <div class="box">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-            <input id="username" name="username" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false">
+            <input id="username" name="username" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="eUser">
           </div>
+          <div class="ferr" id="eUser" role="alert" hidden></div>
         </div>
         <div class="f">
           <label for="password" id="lblPass">Password</label>
           <div class="box">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
-            <input id="password" name="password" type="password" required autocomplete="current-password">
+            <input id="password" name="password" type="password" required autocomplete="current-password" aria-describedby="ePass">
             <button type="button" class="eye" id="eye" aria-label="Show password">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
+          <div class="ferr" id="ePass" role="alert" hidden></div>
           <div class="hint" id="caps">Caps Lock is on</div>
         </div>
         <button id="loginButton" class="submit" type="submit"><span class="spin"></span><span id="btnText">Sign in</span></button>
@@ -162,11 +146,11 @@
   <script src="/js/config.js"></script>
   <script>
     const words = {
-      en: { heroT:'Welcome <em>back.</em>', heroS:'to the Staff Tracker system', title:'Sign in', subtitle:'Choose your portal and sign in.', employee:'Employee', admin:'Admin', username:'Username', password:'Password', submit:'Sign in', busy:'Signing in…', language:'ខ្មែរ', caps:'Caps Lock is on', show:'Show password', hide:'Hide password',
-        required:'Please enter your username and password.', needUser:'Please enter your username.', needPass:'Please enter your password.', failed:'Sign in failed. Please try again.', network:'Could not connect to the server. Check your connection and try again.',
+      en: { heroT:'Welcome <em>back.</em>', heroS:'to the Staff Tracker system', title:'Sign in', subtitle:'Sign in to continue.', employee:'Employee', admin:'Admin', username:'Username', password:'Password', submit:'Sign in', busy:'Signing in…', language:'ខ្មែរ', caps:'Caps Lock is on', show:'Show password', hide:'Hide password',
+        needUser:'Please enter your username.', needPass:'Please enter your password.', required:'Enter your username and password.', network:'Could not connect to the server. Check your connection and try again.',
         cookie:'Signed in, but the browser did not keep the session cookie. Allow cookies for this site (Brave Shields / HTTPS settings) and retry.', notAdmin:'This account is not an Admin. Use the Employee tab.', notEmployee:'This is an Admin account. Use the Admin tab.' },
-      km: { heroT:'សូមស្វាគមន៍ <em>ត្រឡប់មកវិញ</em>', heroS:'ចូលប្រព័ន្ធ Staff Tracker', title:'ចូលគណនី', subtitle:'ជ្រើសរើសផ្នែករបស់អ្នក ហើយចូលគណនី។', employee:'បុគ្គលិក', admin:'អ្នកគ្រប់គ្រង', username:'ឈ្មោះអ្នកប្រើ', password:'ពាក្យសម្ងាត់', submit:'ចូល', busy:'កំពុងចូល…', language:'English', caps:'Caps Lock កំពុងបើក', show:'បង្ហាញពាក្យសម្ងាត់', hide:'លាក់ពាក្យសម្ងាត់',
-        required:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។', needUser:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ។', needPass:'សូមបញ្ចូលពាក្យសម្ងាត់។', failed:'ចូលគណនីមិនបានទេ។ សូមព្យាយាមម្ដងទៀត។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។',
+      km: { heroT:'សូមស្វាគមន៍ <em>ត្រឡប់មកវិញ</em>', heroS:'ចូលប្រព័ន្ធ Staff Tracker', title:'ចូលគណនី', subtitle:'សូមចូលគណនីដើម្បីបន្ត។', employee:'បុគ្គលិក', admin:'អ្នកគ្រប់គ្រង', username:'ឈ្មោះអ្នកប្រើ', password:'ពាក្យសម្ងាត់', submit:'ចូល', busy:'កំពុងចូល…', language:'English', caps:'Caps Lock កំពុងបើក', show:'បង្ហាញពាក្យសម្ងាត់', hide:'លាក់ពាក្យសម្ងាត់',
+        needUser:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ។', needPass:'សូមបញ្ចូលពាក្យសម្ងាត់។', required:'សូមបញ្ចូលឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។', network:'មិនអាចភ្ជាប់ទៅ server បានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។',
         cookie:'ចូលបានហើយ ប៉ុន្តែ browser មិនរក្សា cookie ទេ។ សូមអនុញ្ញាត cookie សម្រាប់គេហទំព័រនេះ (Brave Shields) ហើយសាកម្តងទៀត។', notAdmin:'គណនីនេះមិនមែនជា Admin ទេ។ សូមប្រើផ្ទាំង «បុគ្គលិក»។', notEmployee:'នេះជាគណនី Admin។ សូមប្រើផ្ទាំង «អ្នកគ្រប់គ្រង»។' }
     };
     const $ = id => document.getElementById(id);
@@ -174,23 +158,19 @@
     const target = params.get('next');
     const next = target && target.startsWith('/') && !target.startsWith('//') && !target.includes('\\') ? target : '/';
     let lang = localStorage.getItem('st_lang') === 'km' ? 'km' : 'en';
-    let role = localStorage.getItem('st_login_role') === 'admin' ? 'admin' : 'employee';
     document.documentElement.dataset.theme = localStorage.getItem('st_theme') || 'dark';
 
+    function setField(id, errId, msg) {
+      const input = $(id), box = input.closest('.box'), err = $(errId);
+      err.textContent = msg; err.hidden = !msg;
+      input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      if (msg) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+    }
+    ['username', 'password'].forEach(id => $(id).addEventListener('input', () => setField(id, id === 'username' ? 'eUser' : 'ePass', '')));
     function showError(text) {
       const box = $('loginError');
       box.textContent = text; box.hidden = false;
       box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
-    }
-    function setRole(value) {
-      role = value;
-      localStorage.setItem('st_login_role', role);
-      $('roles').dataset.role = role;
-      $('tabEmployee').setAttribute('aria-selected', role === 'employee');
-      $('tabAdmin').setAttribute('aria-selected', role === 'admin');
-      $('loginButton').classList.toggle('admin', role === 'admin');
-      document.querySelector('.card').dataset.role = role;
-      $('loginError').hidden = true;
     }
     function setLanguage(value) {
       lang = value;
@@ -200,8 +180,6 @@
       $('heroTitle').innerHTML = w.heroT; $('heroSub').textContent = w.heroS;
       $('loginTitle').textContent = w.title;
       $('loginSubtitle').textContent = w.subtitle;
-      document.querySelector('[data-t=employee]').textContent = w.employee;
-      document.querySelector('[data-t=admin]').textContent = w.admin;
       $('lblUser').textContent = w.username;
       $('lblPass').textContent = w.password;
       $('btnText').textContent = w.submit;
@@ -210,19 +188,22 @@
       $('eye').setAttribute('aria-label', $('password').type === 'password' ? w.show : w.hide);
     }
 
-    $('roles').addEventListener('click', e => { const b = e.target.closest('button[data-role]'); if (b) { setRole(b.dataset.role); $('username').focus(); } });
     $('languageButton').addEventListener('click', () => setLanguage(lang === 'en' ? 'km' : 'en'));
+    $('themeButton').addEventListener('click', () => {
+      const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t; localStorage.setItem('st_theme', t);
+    });
     $('eye').addEventListener('click', () => {
       const p = $('password'); p.type = p.type === 'password' ? 'text' : 'password'; setLanguage(lang);
     });
     $('password').addEventListener('keyup', e => $('caps').classList.toggle('on', e.getModifierState && e.getModifierState('CapsLock')));
     $('password').addEventListener('blur', () => $('caps').classList.remove('on'));
-    setRole(role); setLanguage(lang);
+    setLanguage(lang);
 
     (async function redirectIfSignedIn() {
       try {
         const response = await fetch(CONFIG.api.me, { credentials:'same-origin' });
-        if (response.ok) location.replace(next);
+        if (response.ok) { const m = await response.json().catch(() => ({})); location.replace(m.role === 'admin' ? '/admin' : '/employee'); }
         else if (response.status !== 401) throw new Error(words[lang].network);
       } catch { showError(words[lang].network); }
     })();
@@ -232,12 +213,10 @@
       const form = event.currentTarget;
       const button = $('loginButton');
       $('loginError').hidden = true;
-      const noUser = !form.username.value.trim(), noPass = !form.password.value;
-      if (noUser || noPass) {
-        showError(words[lang][noUser && noPass ? 'required' : noUser ? 'needUser' : 'needPass']);
-        (noUser ? form.username : form.password).focus();
-        return;
-      }
+      const missU = !form.username.value.trim(), missP = !form.password.value;
+      setField('username', 'eUser', missU ? words[lang].needUser : '');
+      setField('password', 'ePass', missP ? words[lang].needPass : '');
+      if (missU || missP) { (missU ? form.username : form.password).focus(); return; }
       button.disabled = true; button.classList.add('busy');
       $('btnText').textContent = words[lang].busy;
       let redirecting = false;
@@ -248,14 +227,13 @@
           body:JSON.stringify({ username: form.username.value, password: form.password.value })
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || words[lang].failed);
+        if (!response.ok) throw new Error(result.error || words[lang].required);
 
-        // បញ្ជាក់ថា Session ត្រូវបានរក្សា (cookie) មុនចូល
+        // បញ្ជាក់ថា Session (cookie) ត្រូវបានរក្សា មុនចូល
         const meRes = await fetch(CONFIG.api.me, { credentials:'same-origin', cache:'no-store' }).catch(() => null);
         if (!meRes || !meRes.ok) throw new Error(words[lang].cookie);
-        // Server បែងចែកទំព័រតាម role ដោយស្វ័យប្រវត្តិ (admin → index, employee → me) ដូច្នេះមិនបាច់បង្ខំ tab ត្រូវទេ
         redirecting = true;
-        location.replace(next);
+        location.replace(result.redirect || '/');
       } catch (err) {
         showError(err instanceof TypeError ? words[lang].network : err.message);
       } finally {

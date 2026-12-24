@@ -619,7 +619,7 @@ const actions = {
   copylink: () => copyText(office.url),
   addev: () => {
     const title = $('#ce-title').value.trim();
-    if (!title) { $('#ce-title').focus(); return; }
+    if (!title) { $('#ce-title').focus(); toast('', L('Please enter a title.', 'សូមបញ្ចូលចំណងជើង។'), true); return; }
     run(async () => { await api('/api/calendar', 'POST', { date: ymd(sel), type: $('#ce-type').value, title, time: $('#ce-time').value }); $('#ce-title').value = ''; $('#ce-time').value = ''; });
   },
   delev: id => run(() => api('/api/calendar/' + id, 'DELETE')),
@@ -687,7 +687,7 @@ $('#s-new').oninput = () => {
 $('#pwSave').onclick = async () => {
   const nw = $('#s-new').value;
   if (nw !== $('#s-con').value) return toast('pwMis', null, true);
-  if (nw.length < 8) return toast('', L('New password must be at least 8 characters', 'ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៨ តួ'), true);
+  if (nw.length < 10) return toast('', L('New password must be at least 10 characters', 'ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ១០ តួ'), true);
   try {
     await api('/api/me/password', 'POST', { current: $('#s-cur').value, password: nw });
     ['#s-cur', '#s-new', '#s-con'].forEach(s => { $(s).value = ''; }); $('#s-new').oninput(); toast('pwOk');
@@ -779,7 +779,7 @@ async function load(force) {
   setTheme();
   try {
     me = await api('/api/me');
-    if (me.role !== 'admin') return location.replace('/');
+    if (me.role !== 'admin') return location.replace('/employee');
     $('#meName').textContent = me.name || me.username;
     applyLang(); route();
     if (me.mustChangePassword) return needPassword();
