@@ -24,7 +24,7 @@ if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
 
 const app = express();
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1); // ពេលនៅពីក្រោយ Railway/Render
-app.use(express.json());
+app.use(express.json({ limit: '1mb' })); // 1mb: selfie (JPEG តូច) ត្រូវផ្ញើជា base64
 app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); }); // Express 5: body អាចគ្មាន
 
 const TZ = /^[+-]\d{2}:\d{2}$/.test(process.env.TZ_OFFSET || '') ? process.env.TZ_OFFSET : '+07:00'; // ម៉ោងកម្ពុជា
@@ -44,12 +44,13 @@ app.use(session({
   name: 'sid',
   secret: process.env.SESSION_SECRET,
   resave: false,
+  rolling: true, // ប្រើជាប់ជានិច្ច => មិនចាំបាច់ login ម្តងទៀត
   saveUninitialized: false,
   cookie: {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production', // HTTPS តែពេល Deploy
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: 8 * 60 * 60 * 1000, // លំនាំដើម; ពេល login កំណត់តាមតួនាទី (ខាងក្រោម)
   },
 }));
 
@@ -168,6 +169,9 @@ app.post('/api/login', loginLimiter, wrap(async (req, res) => {
   req.session.regenerate(err => {
     if (err) { console.error(err); return res.status(500).json({ error: 'Server error' }); }
     req.session.userId = u.id;
+    // Admin: ខ្លី (លំនាំដើម 8 ម៉ោង) · បុគ្គលិក: វែង (លំនាំដើម 30 ថ្ងៃ) ដូច app ទូទៅ។ rolling => ប្រើជាប់ = មិនផុត
+    const hours = u.role === 'admin' ? (Number(process.env.ADMIN_SESSION_HOURS) || 8) : (Number(process.env.SESSION_HOURS) || 720);
+    req.session.cookie.maxAge = hours * 60 * 60 * 1000;
     res.json({ ok: true, role: u.role, redirect: homeFor(u.role) }); // តួនាទីមកពី DB ប៉ុណ្ណោះ
   });
 }));
@@ -277,32 +281,38 @@ app.get('/api/v2/activity', adminOnly, wrap(async (req, res) => {
 
 // ===== Attendance: កត់ចូល/ចេញ =====
 // ចុះចូលលើកដំបូងនៃថ្ងៃត្រូវរក្សា។ "យឺត" គណនាតាមកាលវិភាគរបស់បុគ្គលិកនោះ (src/rules.js)
-async function recordCheckIn(empId, method, dist) {
+async function recordCheckIn(empId, method, dist, opt = {}) {
   const [[e]] = await db.query('SELECT work_schedule FROM employees WHERE id = ? AND is_active = 1', [empId]);
   if (!e) throw httpError(404, 'Employee not found', 'NO_EMPLOYEE');
   const limit = rules.lateThreshold(e.work_schedule); // null = មិនដែលយឺត
+  const approval = opt.approval || 'approved', flagged = opt.flagged ? 1 : 0;
   await db.query(
-    `INSERT INTO attendance (employee_id, work_date, check_in, status, check_in_method, check_in_dist)
-     VALUES (?, CURDATE(), CURTIME(), IF(? IS NOT NULL AND CURTIME() > ?, 'Late', 'Present'), ?, ?)
+    `INSERT INTO attendance (employee_id, work_date, check_in, status, check_in_method, check_in_dist, approval_status, flagged_no_qr)
+     VALUES (?, CURDATE(), CURTIME(), IF(? IS NOT NULL AND CURTIME() > ?, 'Late', 'Present'), ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
        check_in_method = IF(check_in IS NULL, VALUES(check_in_method), check_in_method),
        check_in_dist   = IF(check_in IS NULL, VALUES(check_in_dist), check_in_dist),
+       approval_status = IF(check_in IS NULL, VALUES(approval_status), approval_status),
+       flagged_no_qr   = IF(check_in IS NULL, VALUES(flagged_no_qr), flagged_no_qr),
        check_in        = COALESCE(check_in, VALUES(check_in)),
        status          = IF(? IS NOT NULL AND check_in > ?, 'Late', 'Present'),
        check_out = NULL, check_out_method = NULL, check_out_dist = NULL`,
-    [empId, limit, limit, method, dist, limit, limit]);
+    [empId, limit, limit, method, dist, approval, flagged, limit, limit]);
 }
-async function recordCheckOut(empId, method, dist) {
+async function recordCheckOut(empId, method, dist, opt = {}) {
   const [r] = await db.query(
-    `UPDATE attendance SET check_out = CURTIME(), status = 'Checked-Out', check_out_method = ?, check_out_dist = ?
+    `UPDATE attendance SET check_out = CURTIME(), status = 'Checked-Out', check_out_method = ?, check_out_dist = ?,
+       approval_status = IF(? = 'pending' AND approval_status = 'approved', 'pending', approval_status),
+       flagged_no_qr = IF(? = 1, 1, flagged_no_qr)
      WHERE employee_id = ? AND work_date = CURDATE() AND check_in IS NOT NULL`,
-    [method, dist, empId]);
+    [method, dist, opt.approval || 'approved', opt.flagged ? 1 : 0, empId]);
   return r.affectedRows > 0;
 }
 const todayRecord = async empId =>
   (await db.query('SELECT check_in, check_out FROM attendance WHERE employee_id = ? AND work_date = CURDATE()', [empId]))[0][0];
 
 // ----- Distance + QR helpers -----
+const FALLBACK_MAX_PER_MONTH = Number(process.env.FALLBACK_MAX_PER_MONTH) || 3; // ចំនួនថ្ងៃ/ខែ ដែលអាចចុះវត្តមានដោយគ្មាន QR
 const MAX_GPS_ACCURACY_M = Number(process.env.MAX_GPS_ACCURACY_M) || 100;
 const toRad = d => (d * Math.PI) / 180;
 function distanceM(lat1, lng1, lat2, lng2) { // Haversine formula, result in meters
@@ -320,6 +330,41 @@ async function getSettings() {
   return Object.fromEntries(rows.map(r => [r.k, r.v]));
 }
 
+
+// ----- Network (IP) + scan log + selfie helpers -----
+// OFFICE_IPS ក្នុង .env: IP សាធារណៈនៃ Wi-Fi ការិយាល័យ (ចែកដោយក្បៀស; គាំទ្រ IP ពិតប្រាកដ ឬ CIDR IPv4 ឧ. 203.0.113.0/28)
+// ទទេ = មិនឆែក IP
+const OFFICE_IPS = (process.env.OFFICE_IPS || '').split(',').map(x => x.trim()).filter(Boolean);
+const clientIp = req => String(req.ip || req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+const ipv4ToInt = ip => ip.split('.').reduce((a, b) => (a * 256) + Number(b), 0);
+function ipAllowed(ip) {
+  if (!OFFICE_IPS.length) return true;
+  return OFFICE_IPS.some(rule => {
+    if (!rule.includes('/')) return rule === ip;
+    const [base, bits] = rule.split('/'), n = Number(bits);
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(base) || !/^\d+\.\d+\.\d+\.\d+$/.test(ip) || !(n >= 0 && n <= 32)) return false;
+    const mask = n === 0 ? 0 : (~0 << (32 - n)) >>> 0;
+    return ((ipv4ToInt(base) & mask) >>> 0) === ((ipv4ToInt(ip) & mask) >>> 0);
+  });
+}
+const SELFIE_DIR = path.join(UPLOAD_DIR, 'selfies');
+const logScan = (req, p) => db.query(
+  'INSERT INTO scan_logs (employee_id, action, result, lat, lng, accuracy, distance, ip, selfie, method) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  [req.user.employeeId, p.action || null, p.result, Number.isFinite(p.lat) ? p.lat : null, Number.isFinite(p.lng) ? p.lng : null,
+   Number.isFinite(p.acc) ? Math.round(p.acc) : null, Number.isFinite(p.dist) ? p.dist : null, clientIp(req).slice(0, 45), p.selfie || null, p.method || null]
+).catch(e => console.error('scan log:', e.message));
+async function saveSelfie(empId, dataUrl) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) throw httpError(400, 'A selfie is required to check in.', 'SELFIE_REQUIRED');
+  const buf = Buffer.from(m[1], 'base64');
+  if (buf.length < 2000 || buf.length > 400 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff)
+    throw httpError(400, 'The selfie could not be used. Take it again.', 'SELFIE_REQUIRED');
+  await fs.mkdir(SELFIE_DIR, { recursive: true });
+  const name = `${empId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.jpg`;
+  await fs.writeFile(path.join(SELFIE_DIR, name), buf);
+  return name;
+}
+
 // ===== QR check-in: វិធីតែមួយគត់សម្រាប់បុគ្គលិកចុះចូល/ចេញ =====
 // ត្រូវការ: (1) QR token បច្ចុប្បន្ន (2) GPS នៅក្នុងរង្វង់ការិយាល័យ
 // កំហុសទាំងអស់មាន "code" ដើម្បីឱ្យទំព័រ checkin.html បកប្រែជាខ្មែរបាន
@@ -327,25 +372,48 @@ app.post('/api/attendance/scan', wrap(async (req, res) => {
   if (!req.user.employeeId) throw httpError(400, 'This account is not linked to an employee.', 'NOT_LINKED');
   const { token, action } = req.body;
   if (!['in', 'out'].includes(action)) throw httpError(400, 'Bad action', 'BAD_ACTION');
+  const fallback = req.body.mode === 'selfie'; // QR ប្រើមិនបាន => selfie ជំនួស (ត្រូវ GPS + selfie ជានិច្ច)
 
   const s = await getSettings();
-  if (!safeEqual(token, s.qr_secret))
+  if (!fallback && !safeEqual(token, s.qr_secret))
     throw httpError(403, 'This QR code is not valid. Scan the current QR code at the office.', 'INVALID_QR');
   if (!s.office_lat || !s.office_lng)
     throw httpError(409, 'The office location is not set yet. Ask an admin to set it.', 'OFFICE_NOT_SET');
 
   const lat = numOrNaN(req.body.lat), lng = numOrNaN(req.body.lng), acc = numOrNaN(req.body.accuracy);
+  // IP ជា "soft check": GPS ត្រូវ + IP ត្រូវ => approved · GPS ត្រូវ តែ IP ខុស (ឧ. 4G) => pending ឲ្យ admin ពិនិត្យ (មិន block)
+  const netOk = ipAllowed(clientIp(req));
+  let approval = netOk ? 'approved' : 'pending';
   if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180) || !(acc >= 0))
     throw httpError(400, 'Your location is required. Allow location access and try again.', 'LOCATION_REQUIRED');
-  if (acc > MAX_GPS_ACCURACY_M)
+  const radius = Number(s.radius_m) || 30;
+  // សញ្ញា GPS ត្រូវច្បាស់ស្មើ ឬល្អជាងរង្វង់ (យ៉ាងតិច 15 m) បើមិនដូច្នេះទេ "ចម្ងាយ" មិនអាចទុកចិត្តបាន
+  // ឧ. radius 10 m + accuracy 90 m => ពិតអាចនៅឆ្ងាយ 100 m ទាំងដែល GPS រាយការណ៍ថា 5 m
+  const maxAcc = Math.max(15, Math.min(radius, MAX_GPS_ACCURACY_M));
+  if (acc > maxAcc) {
+    await logScan(req, { action, result: 'weak_gps', lat, lng, acc });
     throw httpError(400, `GPS signal is too weak (about ${Math.round(acc)} m). Move near a window or outside and try again.`,
       'WEAK_GPS', { accuracy: Math.round(acc) });
+  }
 
   const dist = Math.round(distanceM(lat, lng, Number(s.office_lat), Number(s.office_lng)));
-  const radius = Number(s.radius_m) || 50;
-  if (dist > radius)
+  if (dist > radius) {
+    await logScan(req, { action, result: 'too_far', lat, lng, acc, dist });
     throw httpError(403, `You are about ${dist} m from the office. You must be within ${radius} m.`,
       'TOO_FAR', { distance: dist, radius });
+  }
+  if (fallback) { // កំណត់ចំនួនដង selfie ជំនួស QR ក្នុងមួយខែ (មិនរាប់ថ្ងៃនេះ ដើម្បីឲ្យចូល+ចេញថ្ងៃតែមួយបាន)
+    const [[u]] = await db.query(
+      `SELECT COUNT(*) AS n FROM attendance WHERE employee_id = ? AND work_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01') AND work_date < CURDATE()
+         AND (check_in_method = 'selfie_fallback' OR check_out_method = 'selfie_fallback')`, [req.user.employeeId]);
+    if (u.n >= FALLBACK_MAX_PER_MONTH) {
+      await logScan(req, { action, result: 'fallback_limit', lat, lng, acc, dist });
+      throw httpError(403, `You have used check-in without QR ${u.n} times this month. Please contact an administrator.`, 'FALLBACK_LIMIT', { count: u.n });
+    }
+  }
+  const method = fallback ? 'selfie_fallback' : 'qr', opt = () => ({ approval, flagged: fallback });
+  let selfie = null; // រក្សាទុកតែពេល scan នឹងត្រូវទទួល (កុំឲ្យមានរូបគ្មានម្ចាស់)
+  const takeSelfie = async () => { if (fallback || s.require_selfie === '1') selfie = await saveSelfie(req.user.employeeId, req.body.selfie); };
 
   const empId = req.user.employeeId;
   const before = await todayRecord(empId);
@@ -356,12 +424,16 @@ app.post('/api/attendance/scan', wrap(async (req, res) => {
         'ALREADY_OUT', { time: hm(before.check_out) });
     if (before && before.check_in)
       throw httpError(409, `You already checked in at ${hm(before.check_in)}.`, 'ALREADY_IN', { time: hm(before.check_in) });
-    await recordCheckIn(empId, 'qr', dist);
-  } else if (!(await recordCheckOut(empId, 'qr', dist))) {
+    await takeSelfie();
+    await recordCheckIn(empId, method, dist, opt());
+  } else if (!before || !before.check_in) {
+    throw httpError(400, 'Check in first', 'NO_CHECKIN');
+  } else if (await takeSelfie(), !(await recordCheckOut(empId, method, dist, opt()))) {
     throw httpError(400, 'Check in first', 'NO_CHECKIN');
   }
+  await logScan(req, { action, result: approval === 'pending' ? 'pending' : 'ok', lat, lng, acc, dist, selfie, method });
   const after = await todayRecord(empId);
-  res.json({ ok: true, action, distance: dist, time: hm(action === 'in' ? after.check_in : after.check_out) });
+  res.json({ ok: true, action, distance: dist, pending: approval === 'pending', time: hm(action === 'in' ? after.check_in : after.check_out) });
 }));
 
 // ប៊ូតុងចុះវត្តមានដោយដៃ: Admin ប៉ុណ្ណោះ (សម្រាប់បុគ្គលិកគ្មានទូរស័ព្ទ ឬកែកំហុស)
@@ -416,7 +488,9 @@ app.get('/api/office', adminOnly, wrap(async (req, res) => {
     configured: !!(s.office_lat && s.office_lng),
     lat: s.office_lat ? Number(s.office_lat) : null,
     lng: s.office_lng ? Number(s.office_lng) : null,
-    radius: Number(s.radius_m) || 50,
+    radius: Number(s.radius_m) || 30,
+    selfie: s.require_selfie === '1',
+    ipCheck: OFFICE_IPS.length > 0, yourIp: clientIp(req),
     url, svg, warn,
   });
 }));
@@ -426,8 +500,50 @@ app.put('/api/office', adminOnly, wrap(async (req, res) => {
   if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) throw httpError(400, 'Enter a valid latitude and longitude', 'BAD_LOCATION');
   if (!(radius >= 10 && radius <= 1000)) throw httpError(400, 'Radius must be between 10 and 1000 meters', 'BAD_RADIUS');
   await db.query('INSERT INTO settings (k, v) VALUES ? ON DUPLICATE KEY UPDATE v = VALUES(v)',
-    [[['office_lat', String(lat)], ['office_lng', String(lng)], ['radius_m', String(Math.round(radius))]]]);
+    [[['office_lat', String(lat)], ['office_lng', String(lng)], ['radius_m', String(Math.round(radius))],
+      ['require_selfie', req.body.selfie === true || req.body.selfie === 'true' || req.body.selfie === 1 ? '1' : '0']]]);
   res.json({ ok: true });
+}));
+
+// ព័ត៌មានសម្រាប់ទំព័រ check-in (ត្រូវការ selfie ឬអត់)
+app.get('/api/checkin/config', wrap(async (req, res) => {
+  const s = await getSettings();
+  res.json({ selfie: s.require_selfie === '1', fallbackMax: FALLBACK_MAX_PER_MONTH });
+}));
+// វត្តមានដែលត្រូវពិនិត្យ: pending (IP ខុស) ឬ គ្មាន QR (selfie) — 30 ថ្ងៃចុងក្រោយ (Admin)
+app.get('/api/attendance/review', adminOnly, wrap(async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT a.id, a.work_date, a.check_in, a.check_out, a.check_in_method, a.check_in_dist, a.approval_status, a.flagged_no_qr, e.name,
+       (SELECT l.selfie FROM scan_logs l WHERE l.employee_id = a.employee_id AND l.selfie IS NOT NULL AND l.result IN ('ok','pending') AND DATE(l.created_at) = a.work_date ORDER BY l.id DESC LIMIT 1) AS selfie,
+       (SELECT l.ip FROM scan_logs l WHERE l.employee_id = a.employee_id AND l.result IN ('ok','pending') AND DATE(l.created_at) = a.work_date ORDER BY l.id DESC LIMIT 1) AS ip
+     FROM attendance a JOIN employees e ON e.id = a.employee_id
+     WHERE a.work_date >= CURDATE() - INTERVAL 30 DAY AND (a.approval_status <> 'approved' OR a.flagged_no_qr = 1)
+     ORDER BY (a.approval_status = 'pending') DESC, a.work_date DESC, a.id DESC LIMIT 100`);
+  res.json(rows);
+}));
+// Approve / Reject: reject => ចាត់ទុកជាអវត្តមាន (លុបម៉ោងចូល/ចេញ)
+app.post('/api/attendance/:id/review', adminOnly, wrap(async (req, res) => {
+  const decision = req.body.decision;
+  if (!['approved', 'rejected'].includes(decision)) throw httpError(400, 'Bad decision', 'BAD_DECISION');
+  const sql = decision === 'approved'
+    ? "UPDATE attendance SET approval_status = 'approved' WHERE id = ?"
+    : "UPDATE attendance SET approval_status = 'rejected', check_in = NULL, check_out = NULL, status = 'Absent', check_in_method = NULL, check_out_method = NULL WHERE id = ?";
+  const [r] = await db.query(sql, [Number(req.params.id)]);
+  if (!r.affectedRows) throw httpError(404, 'Record not found', 'NOT_FOUND');
+  res.json({ ok: true });
+}));
+// កំណត់ត្រាស្កេន (Admin): ពេល/អ្នកស្កេន/លទ្ធផល/ចម្ងាយ/IP/selfie
+app.get('/api/scan-logs', adminOnly, wrap(async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT l.id, l.created_at, l.action, l.result, l.distance, l.accuracy, l.ip, l.selfie, l.method, e.name
+     FROM scan_logs l LEFT JOIN employees e ON e.id = l.employee_id ORDER BY l.id DESC LIMIT 50`);
+  res.json(rows);
+}));
+app.get('/api/selfies/:name', adminOnly, wrap(async (req, res) => {
+  const name = path.basename(String(req.params.name));
+  if (!/^\d+-\d+-[a-f0-9]{8}\.jpg$/.test(name)) throw httpError(404, 'Not found', 'NOT_FOUND');
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.sendFile(path.join(SELFIE_DIR, name), err => { if (err && !res.headersSent) res.status(404).end(); });
 }));
 
 // QR token ថ្មី: QR ចាស់ទាំងអស់លែងដំណើរការ
@@ -562,7 +678,18 @@ async function migrate() {
   await ensureColumn('users', 'must_change_password', 'BOOLEAN NOT NULL DEFAULT FALSE');
   await ensureColumn('users', 'password_changed_at', 'DATETIME NULL');
   if (!(await hasIndex('attendance', 'idx_att_date'))) await db.query('ALTER TABLE attendance ADD INDEX idx_att_date (work_date)');
-  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('radius_m', '50')");
+  await ensureColumn('attendance', 'approval_status', "VARCHAR(10) NOT NULL DEFAULT 'approved'");
+  await ensureColumn('attendance', 'flagged_no_qr', 'TINYINT(1) NOT NULL DEFAULT 0');
+  const [[cm]] = await db.query("SELECT CHARACTER_MAXIMUM_LENGTH AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'attendance' AND COLUMN_NAME = 'check_in_method'");
+  if (cm && cm.n < 20) await db.query('ALTER TABLE attendance MODIFY check_in_method VARCHAR(20) NULL, MODIFY check_out_method VARCHAR(20) NULL');
+  await db.query(`CREATE TABLE IF NOT EXISTS scan_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NULL, action VARCHAR(8) NULL, result VARCHAR(20) NOT NULL,
+    lat DECIMAL(10,7) NULL, lng DECIMAL(10,7) NULL, accuracy INT NULL, distance INT NULL, ip VARCHAR(45) NULL,
+    selfie VARCHAR(80) NULL, method VARCHAR(20) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX idx_scan_emp (employee_id), INDEX idx_scan_time (created_at)
+  ) CHARACTER SET utf8mb4`);
+  await ensureColumn('scan_logs', 'method', 'VARCHAR(20) NULL');
+  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('require_selfie', '0')");
+  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('radius_m', '30')");
   await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('qr_secret', ?)", [crypto.randomBytes(24).toString('base64url')]);
   await calendar.seedHolidays();
 }

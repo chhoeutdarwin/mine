@@ -8,7 +8,7 @@ module.exports = (app, db) => {
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'same-origin',
       // ទីតាំងប្រើបានតែលើគេហទំព័ររបស់យើង (ចាំបាច់សម្រាប់ check-in) កាមេរ៉ា/មីក្រូផូនបិទ
-      'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
+      'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()',
     });
     res.set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (production) res.set('Strict-Transport-Security', 'max-age=15552000'); // ប្រើ HTTPS ជានិច្ច

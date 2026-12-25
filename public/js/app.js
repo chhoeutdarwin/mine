@@ -62,7 +62,7 @@ function setDyn(key, en, km) {
 /* ---------- 2. ទិន្នន័យ ---------- */
 const E = [];            // បុគ្គលិកសម្រាប់បង្ហាញ (view-model)
 const RAW = new Map();   // 'ST-0001' => ជួរពេញពី server
-let me = {}, dash = null, leaves = [], users = [], office = {}, summary = null, cal = [], activity = [], former = [];
+let me = {}, dash = null, leaves = [], users = [], office = {}, scanLogs = [], reviewRows = [], summary = null, cal = [], activity = [], former = [];
 let photos = new Map(), formPhoto = null, pendingPhoto = null, photoTarget = 'profile';
 let attDate = '', dayData = null, report = null, reportMonth = '';
 let leaveFilter = 'all', empF = 'all', empQ = '', deptF = '', accF = 'all', accQ = '';
@@ -478,10 +478,29 @@ function drawQR() {
         <p class="help">${t('qrHelp')}</p>
         <div class="fld"><label for="of-lat">${t('qrLat')}</label><input class="inp" id="of-lat" inputmode="decimal" value="${o.lat ?? ''}"></div>
         <div class="fld"><label for="of-lng">${t('qrLng')}</label><input class="inp" id="of-lng" inputmode="decimal" value="${o.lng ?? ''}"></div>
-        <div class="fld"><label for="of-radius">${t('qrRad')}</label><input class="inp" id="of-radius" inputmode="numeric" value="${o.radius ?? 50}"></div>
+        <div class="fld"><label for="of-radius">${t('qrRad')}</label><input class="inp" id="of-radius" inputmode="numeric" value="${o.radius ?? 30}"></div>
+        <label class="row-flex" style="gap:8px;align-items:center"><input type="checkbox" id="of-selfie" ${o.selfie ? 'checked' : ''}><span>${L('Require a selfie when checking in/out', 'តម្រូវឲ្យថតរូប selfie ពេលចុះវត្តមាន')}</span></label>
+        <p class="help">${o.ipCheck ? L('Office Wi-Fi check is ON (OFFICE_IPS). Your current IP: ', 'ការឆែក Wi-Fi ការិយាល័យ បើក (OFFICE_IPS)។ IP បច្ចុប្បន្នរបស់អ្នក៖ ') : L('Office Wi-Fi check is OFF. Set OFFICE_IPS in .env to turn it on. Your current IP: ', 'ការឆែក Wi-Fi ការិយាល័យ បិទ។ ដាក់ OFFICE_IPS ក្នុង .env ដើម្បីបើក។ IP បច្ចុប្បន្នរបស់អ្នក៖ ')}<b>${esc(o.yourIp)}</b></p>
         <div class="row-flex"><button class="btn ghost" data-x="here">${ico('pin')}<span>${t('qrHere')}</span></button><button class="btn" data-x="saveoffice">${t('qrSave')}</button>
           ${o.configured ? `<a class="btn text" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${o.lat},${o.lng}">${t('qrMap')}</a>` : ''}</div></div>
-    </div>`;
+    </div>
+    <div class="card card-b" style="margin-top:16px"><h3 style="margin:0 0 4px">${L('Needs review', 'ត្រូវពិនិត្យ')}</h3>
+      <p class="help" style="margin:0 0 10px">${L('Pending = not on office Wi-Fi. "No QR" = checked in with a selfie. Last 30 days.', 'Pending = មិនបានភ្ជាប់ Wi-Fi ការិយាល័យ។ "គ្មាន QR" = ចុះវត្តមានដោយ selfie។ ៣០ ថ្ងៃចុងក្រោយ។')}</p>
+      <div class="tbl-wrap"><table style="min-width:620px"><thead><tr><th>${L('Date', 'ថ្ងៃ')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Method', 'វិធី')}</th><th>${L('Status', 'ស្ថានភាព')}</th><th>IP</th><th>Selfie</th><th></th></tr></thead><tbody>
+      ${(reviewRows || []).map(r => `<tr><td>${esc(String(r.work_date).slice(0, 10))}<br><small>${esc(String(r.check_in || '').slice(0, 5))}${r.check_out ? ' – ' + esc(String(r.check_out).slice(0, 5)) : ''}</small></td><td>${esc(r.name)}</td>
+        <td>${r.flagged_no_qr ? `<span class="chip">${L('No QR', 'គ្មាន QR')}</span>` : 'QR'}</td>
+        <td><span class="chip ${r.approval_status === 'approved' ? 'ok' : ''}">${esc(({ approved: L('Approved', 'បានយល់ព្រម'), pending: 'Pending', rejected: L('Rejected', 'បដិសេធ') })[r.approval_status] || r.approval_status)}</span></td>
+        <td>${esc(r.ip || '—')}</td>
+        <td>${r.selfie ? `<a target="_blank" rel="noopener" href="/api/selfies/${encodeURIComponent(r.selfie)}">${L('View', 'មើល')}</a>` : '—'}</td>
+        <td>${r.approval_status === 'rejected' ? '' : `<span class="row-act">${r.approval_status !== 'approved' ? `<button class="btn ghost sm" data-x="reviewok" data-id="${r.id}">${L('Approve', 'យល់ព្រម')}</button>` : ''}<button class="btn ghost sm" data-x="reviewno" data-id="${r.id}">${L('Reject', 'បដិសេធ')}</button></span>`}</td></tr>`).join('') || `<tr><td colspan="7" style="color:var(--muted)">${L('Nothing to review', 'គ្មានអ្វីត្រូវពិនិត្យ')}</td></tr>`}
+      </tbody></table></div></div>
+    <div class="card card-b" style="margin-top:16px"><h3 style="margin:0 0 10px">${L('Recent scans', 'ការស្កេនថ្មីៗ')}</h3>
+      <div class="tbl-wrap"><table style="min-width:560px"><thead><tr><th>${L('Time', 'ពេល')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Result', 'លទ្ធផល')}</th><th>${L('Distance', 'ចម្ងាយ')}</th><th>IP</th><th>Selfie</th></tr></thead><tbody>
+      ${(scanLogs || []).map(r => `<tr><td>${esc(String(r.created_at).replace('T', ' ').slice(0, 16))}</td><td>${esc(r.name || '—')} · ${r.action === 'out' ? L('out', 'ចេញ') : L('in', 'ចូល')}</td>
+        <td>${r.result === 'ok' ? `<span class="chip ok">OK</span>` : `<span class="chip">${esc(({ too_far: L('Too far', 'ឆ្ងាយពេក'), pending: 'Pending', fallback_limit: L('Limit reached', 'លើសកំណត់'), weak_gps: L('Weak GPS', 'GPS ខ្សោយ') })[r.result] || r.result)}</span>`}</td>
+        <td>${r.distance == null ? '—' : r.distance + ' m'}</td><td>${esc(r.ip || '—')}</td>
+        <td>${r.selfie ? `<a target="_blank" rel="noopener" href="/api/selfies/${encodeURIComponent(r.selfie)}">${L('View', 'មើល')}</a>` : '—'}</td></tr>`).join('') || `<tr><td colspan="6" style="color:var(--muted)">${L('No scans yet', 'មិនទាន់មានការស្កេន')}</td></tr>`}
+      </tbody></table></div></div>`;
 }
 function printQR() {
   const w = window.open('', '_blank');
@@ -613,7 +632,7 @@ const actions = {
     if (!navigator.geolocation || !window.isSecureContext) return toast('qrNoGeo', null, true);
     navigator.geolocation.getCurrentPosition(p => { $('#of-lat').value = p.coords.latitude; $('#of-lng').value = p.coords.longitude; }, e => toast('', e.message, true), { enableHighAccuracy: true, timeout: 15000 });
   },
-  saveoffice: () => run(() => api('/api/office', 'PUT', { lat: $('#of-lat').value, lng: $('#of-lng').value, radius: $('#of-radius').value })),
+  saveoffice: () => run(() => api('/api/office', 'PUT', { lat: $('#of-lat').value, lng: $('#of-lng').value, radius: $('#of-radius').value, selfie: $('#of-selfie').checked })),
   newqr: async () => { if (await ask(t('qrNewT'), t('qrNewTxt'), t('qrNewOk'))) run(() => api('/api/office/qr/regenerate', 'POST')); },
   printqr: () => printQR(),
   copylink: () => copyText(office.url),
@@ -622,6 +641,8 @@ const actions = {
     if (!title) { $('#ce-title').focus(); toast('', L('Please enter a title.', 'សូមបញ្ចូលចំណងជើង។'), true); return; }
     run(async () => { await api('/api/calendar', 'POST', { date: ymd(sel), type: $('#ce-type').value, title, time: $('#ce-time').value }); $('#ce-title').value = ''; $('#ce-time').value = ''; });
   },
+  reviewok: id => run(() => api('/api/attendance/' + id + '/review', 'POST', { decision: 'approved' })),
+  reviewno: async id => { if (await ask(L('Reject check-in', 'បដិសេធការចុះវត្តមាន'), L('It will be treated as absent.', 'វានឹងត្រូវចាត់ទុកជាអវត្តមាន។'), L('Reject', 'បដិសេធ'))) run(() => api('/api/attendance/' + id + '/review', 'POST', { decision: 'rejected' })); },
   delev: id => run(() => api('/api/calendar/' + id, 'DELETE')),
 };
 document.addEventListener('click', ev => {
@@ -753,13 +774,13 @@ async function load(force) {
   const heavy = force || !summary || Date.now() - heavyAt > 60000; // ទិន្នន័យធ្ងន់ (QR, រូបថត...) ទាញរៀងរាល់ ១ នាទី ឬពេលមានសកម្មភាព
   const [d, lv] = await Promise.all([api('/api/dashboard'), api('/api/leaves')]);
   let h = null;
-  if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity'].map(u => api(u)));
+  if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity', '/api/scan-logs', '/api/attendance/review'].map(u => api(u)));
   const dd = attDate && attDate !== d.today ? await api('/api/attendance/day?date=' + attDate) : null;
   const light = JSON.stringify([d, lv, dd]), hv = h ? JSON.stringify(h) : '';
   if (!force && light === lastLight && (!h || hv === lastHeavy)) return;
   lastLight = light; if (h) { lastHeavy = hv; heavyAt = Date.now(); }
   dash = d; leaves = lv; dayData = dd || { date: d.today, rows: d.rows, dayOff: d.dayOff };
-  if (h) { [empList, former, users, office, , summary, cal, activity] = h; photoCss(h[4]); }
+  if (h) { [empList, former, users, office, , summary, cal, activity, scanLogs, reviewRows] = h; photoCss(h[4]); }
   const today = new Map(dash.rows.map(r => [r.id, r]));
   RAW.clear();
   E.splice(0, E.length, ...empList.map(x => {

@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f1b2d">
-  <title>Office check-in · Staff Tracker</title>
-  <link rel="icon" href="/logo.svg?v=2">
+    <title>Office check-in · Staff Tracker</title>
+  <link rel="icon" href="/logo.svg">
   <link rel="stylesheet" href="/css/app.css">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b1424"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Staff Tracker"><link rel="apple-touch-icon" href="/icons/icon-180.png">
 </head>
 <body class="auth-page">
   <main class="auth-shell">
     <section class="auth-card checkin-card" aria-labelledby="checkinTitle">
       <a class="auth-brand" href="/" aria-label="Staff Tracker home">
-        <img src="/logo.svg?v=2" width="42" height="42" alt="">
+        <img src="/logo.svg" width="42" height="42" alt="">
         <span>Staff Tracker</span>
       </a>
       <h1 id="checkinTitle">Office check-in</h1>
@@ -23,7 +23,9 @@
         <button id="checkInButton" class="btn auth-submit" type="button">Check in</button>
         <button id="checkOutButton" class="btn ghost auth-submit" type="button">Check out</button>
       </div>
-      <p id="locationNote" class="auth-note">Allow location access when prompted. Your location is used only to verify that you are near the office.</p>
+      <a id="noQrLink" class="auth-note" href="/checkin.html" hidden style="text-align:center;text-decoration:underline"></a>
+      <input id="selfieInput" type="file" accept="image/*" capture="user" hidden>
+      <p id="locationNote" class="auth-note" style="font-size:12px;opacity:.7">Allow location access when prompted. Your location is used only to verify that you are near the office.</p>
       <a class="auth-back" href="/">Back to Staff Tracker</a>
       <button id="languageButton" class="auth-language" type="button">ខ្មែរ</button>
     </section>
@@ -45,6 +47,8 @@
         TOO_FAR:'You are about {distance} m from the office. You must be within {radius} m.', ALREADY_IN:'You already checked in at {time}.', ALREADY_OUT:'You already checked out at {time}.',
         NO_CHECKIN:'Check in first before checking out.', MUST_CHANGE_PASSWORD:'Please change your password first, then scan again.', changePw:'Change password',
         denied:'Location permission is blocked. Allow location for this site in your browser settings, then try again.', unavailable:'Your phone could not find its location. Turn on GPS / location services and try again.', timeout:'Getting your location took too long. Move near a window and try again.',
+        allDone:'You have checked in and out today. Thank you!', readyOut:'You are checked in. Tap Check out when you leave.',
+        fallbackNote:'No QR? You can check in with a selfie while inside the office. Allow location and the camera.', FALLBACK_LIMIT:'You have used check-in without QR too many times this month. Please contact an administrator.', pendingNote:'Recorded. It is waiting for admin review because you are not on the office Wi-Fi.', noQrLink:'QR not working? Check in with a selfie', SELFIE_REQUIRED:'A selfie is required. Take a clear photo of your face.', selfieHint:'Take a selfie to check in.',
         at:'at', hello:'Hello,'
       },
       km: {
@@ -61,16 +65,27 @@
         TOO_FAR:'អ្នកនៅឆ្ងាយពីការិយាល័យប្រហែល {distance} ម៉ែត្រ។ ត្រូវនៅក្នុងរង្វង់ {radius} ម៉ែត្រ។', ALREADY_IN:'អ្នកបានចុះចូលរួចហើយនៅម៉ោង {time}។', ALREADY_OUT:'អ្នកបានចុះចេញរួចហើយនៅម៉ោង {time}។',
         NO_CHECKIN:'សូមចុះចូលជាមុនសិន ទើបចុះចេញបាន។', MUST_CHANGE_PASSWORD:'សូមប្តូរពាក្យសម្ងាត់ជាមុនសិន រួចស្កេនម្ដងទៀត។', changePw:'ប្តូរពាក្យសម្ងាត់',
         denied:'ទីតាំងត្រូវបានហាមឃាត់។ សូមអនុញ្ញាតទីតាំងសម្រាប់គេហទំព័រនេះក្នុង Settings របស់ browser រួចព្យាយាមម្ដងទៀត។', unavailable:'ទូរស័ព្ទរកទីតាំងមិនឃើញ។ សូមបើក GPS / សេវាទីតាំង ហើយព្យាយាមម្ដងទៀត។', timeout:'ការរកទីតាំងយូរពេក។ សូមទៅជិតបង្អួច ហើយព្យាយាមម្ដងទៀត។',
+        allDone:'អ្នកបានចុះចូល និងចុះចេញរួចហើយថ្ងៃនេះ។ អរគុណ!', readyOut:'អ្នកបានចុះចូលហើយ។ ចុចប៊ូតុងចុះចេញពេលត្រឡប់ទៅផ្ទះ។',
+        fallbackNote:'គ្មាន QR? អ្នកអាចចុះវត្តមានដោយថតរូប selfie ពេលនៅក្នុងការិយាល័យ។ សូមអនុញ្ញាតទីតាំង និងកាមេរ៉ា។', FALLBACK_LIMIT:'អ្នកបានប្រើការចុះវត្តមានដោយគ្មាន QR ច្រើនដងពេកក្នុងខែនេះ។ សូមទាក់ទង Admin។', pendingNote:'បានកត់ត្រា។ កំពុងរង់ចាំ Admin ពិនិត្យ ព្រោះមិនបានភ្ជាប់ Wi-Fi ការិយាល័យ។', noQrLink:'QR ប្រើមិនបាន? ចុះវត្តមានដោយ selfie', SELFIE_REQUIRED:'ត្រូវការរូប selfie។ សូមថតមុខឲ្យច្បាស់។', selfieHint:'ថតរូប selfie ដើម្បីចុះវត្តមាន។',
         at:'នៅម៉ោង', hello:'សួស្តី '
       }
     };
     const params = new URLSearchParams(location.search);
     const token = params.get('t') || '';
+    const fallbackMode = !token; // គ្មាន QR => ចុះវត្តមានដោយ selfie (ត្រូវ GPS ក្នុងការិយាល័យ)
     let lang = localStorage.getItem('st_lang') === 'km' ? 'km' : 'en';
     let sessionReady = false;
     document.documentElement.dataset.theme = localStorage.getItem('st_theme') || 'light';
     const message = document.getElementById('checkinMessage');
     const buttons = [document.getElementById('checkInButton'), document.getElementById('checkOutButton')];
+    // បង្ហាញតែប៊ូតុងដែលត្រូវការ: មិនទាន់ចូល => ចុះចូល · ចូលហើយ => ចុះចេញ · ចប់ => គ្មានប៊ូតុង
+    let stage = 'in';
+    function applyStage() {
+      buttons[0].style.display = stage === 'in' ? '' : 'none'; buttons[1].style.display = stage === 'out' ? '' : 'none';
+      buttons[1].classList.remove('ghost');
+      document.getElementById('locationNote').style.display = stage === 'done' ? 'none' : '';
+      const nl = document.getElementById('noQrLink'); if (nl) nl.style.display = (!token || stage !== 'in') ? 'none' : 'block';
+    }
     function show(text, type='') {
       message.textContent = text;
       message.className = 'auth-message' + (type ? ' '+type : '');
@@ -87,14 +102,14 @@
       buttons[0].textContent = w.in; buttons[1].textContent = w.out;
       document.getElementById('locationNote').textContent = w.note;
       document.querySelector('.auth-back').textContent = w.back;
+      const nl = document.getElementById('noQrLink'); nl.textContent = w.noQrLink;
       document.getElementById('languageButton').textContent = w.language;
-      if (!token) show(w.noQr, 'error');
+      if (fallbackMode && sessionReady) show(w.fallbackNote);
     }
     document.getElementById('languageButton').addEventListener('click', () => setLanguage(lang === 'en' ? 'km' : 'en'));
 
     (async function initialize() {
       setLanguage(lang);
-      if (!token) { buttons.forEach(button => button.disabled = true); return; }
       show(copy[lang].loading);
       try {
         const response = await fetch(CONFIG.api.me, { credentials:'same-origin' });
@@ -117,14 +132,45 @@
         }
         document.getElementById('employeeName').textContent = copy[lang].hello + (lang === 'km' && user.nameKh ? user.nameKh : user.name || user.username);
         document.getElementById('employeeName').hidden = false;
-        sessionReady = true;
-        show(copy[lang].note);
+        try { const cfg = await (await fetch('/api/checkin/config', { credentials:'same-origin' })).json(); needSelfie = !!cfg.selfie; } catch {}
+        if (fallbackMode) needSelfie = true;
+        try {
+          const att = await (await fetch('/api/attendance', { credentials:'same-origin' })).json();
+          const a = Array.isArray(att) ? (att[0] || {}) : {};
+          stage = a.check_in ? (a.check_out ? 'done' : 'out') : 'in';
+        } catch {}
+        sessionReady = true; applyStage();
+        if (stage === 'done') { show(copy[lang].allDone, 'success'); return; }
+        if (stage === 'out') show(copy[lang].readyOut); else show(needSelfie ? copy[lang].selfieHint : copy[lang].note);
       } catch (err) {
         show(err instanceof TypeError ? copy[lang].network : err.message, 'error');
         buttons.forEach(button => button.disabled = true);
       }
     })();
 
+    let needSelfie = false;
+    const selfieInput = document.getElementById('selfieInput');
+    // ថតរូប => បង្រួមទៅ ≤ 640px JPEG (តូច ~60KB) => data URL
+    function takeSelfie() {
+      return new Promise((resolve, reject) => {
+        selfieInput.value = '';
+        selfieInput.onchange = () => {
+          const f = selfieInput.files && selfieInput.files[0];
+          if (!f) return reject(new Error(copy[lang].SELFIE_REQUIRED));
+          const url = URL.createObjectURL(f), img = new Image();
+          img.onload = () => {
+            const k = Math.min(1, 640 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+            cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            URL.revokeObjectURL(url); resolve(cv.toDataURL('image/jpeg', 0.7));
+          };
+          img.onerror = () => reject(new Error(copy[lang].SELFIE_REQUIRED));
+          img.src = url;
+        };
+        selfieInput.addEventListener('cancel', () => reject(new Error(copy[lang].SELFIE_REQUIRED)), { once:true });
+        selfieInput.click(); // ត្រូវហៅភ្លាមពីការចុចប៊ូតុង
+      });
+    }
     const fmt = (text, data = {}) => text.replace(/\{(\w+)\}/g, (_, k) => data[k] ?? '');
     function apiError(result) { // បកប្រែ code ពី server តាមភាសាដែលជ្រើស
       const text = copy[lang][result.code];
@@ -144,14 +190,16 @@
     async function record(action) {
       if (!sessionReady) return;
       buttons.forEach(button => button.disabled = true);
-      show(copy[lang].locating);
+      let selfie = null;
       try {
+        if (needSelfie) selfie = await takeSelfie();
+        show(copy[lang].locating);
         const position = await getPosition();
         const response = await fetch(CONFIG.api.scan, {
           method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'},
           body:JSON.stringify({
-            token, action, lat:position.coords.latitude, lng:position.coords.longitude,
-            accuracy:position.coords.accuracy
+            token, mode: fallbackMode ? 'selfie' : 'qr', action, lat:position.coords.latitude, lng:position.coords.longitude,
+            accuracy:position.coords.accuracy, selfie
           })
         });
         const result = await response.json().catch(() => ({}));
@@ -162,15 +210,18 @@
         }
         if (!response.ok) throw new Error(apiError(result));
         const ok = action === 'in' ? copy[lang].successIn : copy[lang].successOut;
-        show(result.time ? ok.replace(/[.។]$/, '') + ' ' + copy[lang].at + ' ' + result.time : ok, 'success');
+        stage = action === 'in' ? 'out' : 'done'; applyStage();
+        show(result.pending ? copy[lang].pendingNote : (result.time ? ok.replace(/[.។]$/, '') + ' ' + copy[lang].at + ' ' + result.time : ok), 'success');
       } catch (err) {
         show(err instanceof TypeError ? copy[lang].network : err.message, 'error');
       } finally {
         if (sessionReady) buttons.forEach(button => button.disabled = false);
+        applyStage();
       }
     }
     buttons[0].addEventListener('click', () => record('in'));
     buttons[1].addEventListener('click', () => record('out'));
   </script>
+  <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
 </body>
 </html>

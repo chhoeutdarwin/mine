@@ -75,8 +75,48 @@ button.s{background:none;color:var(--bad);border:1px solid var(--bad);border-rad
 .sec{margin-top:6px;padding-top:12px;border-top:1px dashed var(--line);font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:6px}
 .opt{font-weight:500;text-transform:none;letter-spacing:0}
 .sub2{font-size:12.5px;color:var(--muted);margin-top:2px}.sub2 b{color:var(--ink);font-weight:600}
+
+.ov{padding:14px}
+.ovTop{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch}
+.ovTop .state{padding:10px 14px}.ovTop .big{font-size:24px;line-height:1.15}
+.tms{display:flex;gap:8px}.tms .tm{padding:10px 12px;min-width:84px}.tms .tm b{font-size:20px}
+.tip{margin:8px 0 0;font-size:12.5px}.tip.scan{margin-top:12px;font-size:12px}
+.mh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}.mh h2{margin:0;font-size:14px}
+.rate{font-size:12px;font-weight:700;color:var(--ok);background:var(--soft);border-radius:99px;padding:3px 10px}
+.stats{grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}.stats div{padding:14px 2px;border-radius:14px}.stats b{font-size:28px;line-height:1.15}.stats span{font-size:12px;display:block;line-height:1.25;margin-top:2px}
+@media (max-width:520px){.stats{gap:6px}.stats div{padding:12px 0}.stats b{font-size:24px}.stats span{font-size:11px}}
+.stats .t b{color:var(--ink)}
+.lnk{display:flex;align-items:center;gap:6px;margin:10px auto 0;background:none;border:0;color:var(--accent);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 8px}
+.lnk i{font-style:normal;transition:transform .2s}.lnk.open i{transform:rotate(180deg)}
+.cal{margin-top:8px;gap:3px;font-size:11px}.cal div{padding:5px 0;border-radius:7px}
+.evbar{margin:12px 0 8px}.evt{font-size:12.5px;font-weight:700}
+.ev{padding:5px 10px 5px 5px;gap:8px;max-width:200px}.ev .d{width:34px;height:34px;border-radius:8px}.ev .d b{font-size:14px}.ev .d i{font-size:9px}.ev span{font-size:12px}
+.chips button{padding:3px 9px;font-size:11.5px}
+details.pwd summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;align-items:center;gap:8px}
+details.pwd summary::before{content:"";width:4px;height:16px;border-radius:3px;background:linear-gradient(var(--accent),var(--gold))}
+details.pwd summary::-webkit-details-marker{display:none}
+details.pwd{padding:14px 18px}
+.top{padding-bottom:70px}main{margin-top:-48px}
+@media (max-width:520px){.top{padding:12px 14px 62px}.me{margin-top:14px;gap:12px}.av{width:48px;height:48px;font-size:19px}.hi b{font-size:21px}main{padding:0 12px 28px;gap:10px;margin-top:-42px}.card{padding:14px;border-radius:16px}.ov{padding:12px}.ovTop{grid-template-columns:1fr}.tms .tm{flex:1}.state{grid-column:auto}.ovTop .state{flex-direction:row;align-items:center;justify-content:space-between}}
 @media (max-width:520px){.today{grid-template-columns:1fr 1fr}.state{grid-column:1/-1}.two{grid-template-columns:1fr}.av{width:56px;height:56px;font-size:22px}}
-</style></head>
+.scanWrap{display:flex;flex-direction:column;align-items:center;gap:6px;margin:16px 0 6px}
+.scanBtn{position:relative;width:172px;height:172px;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:0;background:linear-gradient(135deg,#0d9488,#14b8a6);color:#04201c;font:inherit;cursor:pointer;box-shadow:0 12px 26px rgba(13,148,136,.3)}
+.scanBtn::before,.scanBtn::after,.scanBtn .c1,.scanBtn .c2{content:"";position:absolute;width:30px;height:30px;border:4px solid #fff;opacity:.95}
+.scanBtn::before{left:14px;top:14px;border-right:0;border-bottom:0;border-top-left-radius:12px}
+.scanBtn::after{right:14px;top:14px;border-left:0;border-bottom:0;border-top-right-radius:12px}
+.scanBtn .c1{left:14px;bottom:14px;border-right:0;border-top:0;border-bottom-left-radius:12px}
+.scanBtn .c2{right:14px;bottom:14px;border-left:0;border-top:0;border-bottom-right-radius:12px}
+.scanBtn .si{font-size:44px;line-height:1}.scanBtn b{font-size:16px}.scanBtn:active{transform:scale(.97)}
+.scanWrap .sh{color:var(--muted);font-size:12.5px;margin-top:6px;text-align:center}
+.scanWrap .noqr{font-size:12.5px;color:var(--muted);text-decoration:underline}
+#scanOv{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
+#scanOv.on{display:flex}#scanOv video{flex:1;min-height:0;width:100%;object-fit:cover}
+#scanOv .sbar{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:14px;color:#fff;background:linear-gradient(#000a,#0000)}
+#scanOv .sbar button{background:#ffffff26;color:#fff;border:0;border-radius:999px;padding:9px 16px;font:inherit}
+#scanOv .frame{position:absolute;left:50%;top:50%;width:min(64vw,280px);aspect-ratio:1;transform:translate(-50%,-55%);border:3px solid #2dd4bf;border-radius:22px;box-shadow:0 0 0 100vmax #0006;pointer-events:none}
+#scanOv .smsg{position:absolute;left:16px;right:16px;bottom:34px;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 4px #000}
+</style><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b1424"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Staff Tracker"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="/icons/icon-180.png">
+</head>
 <body>
 <div class="top">
  <div class="bar"><div class="brand"><img src="/logo.svg?v=2" alt=""><span>Staff Tracker</span></div>
@@ -86,17 +126,18 @@ button.s{background:none;color:var(--bad);border:1px solid var(--bad);border-rad
 <main>
  <div class="banner hide" id="pwBanner" data-t="mustPw">For your security, please set a new password before you continue.</div>
  <div class="banner hide" id="noProfile" data-t="noProf">Your account is not linked to an employee profile yet. Please ask your admin to link it.</div>
- <div class="card" id="cToday"><h2 data-t="today">Today</h2>
-  <div class="today"><div class="state" id="stateBox"><small data-t="status">Status</small><div class="big" id="state">—</div></div>
-   <div class="tm"><small data-t="in">Check-in</small><b id="tin">—</b></div><div class="tm"><small data-t="outl">Check-out</small><b id="tout">—</b></div></div>
+ <div class="card ov" id="cOverview">
+  <div class="ovTop"><div class="state" id="stateBox"><small data-t="today">Today</small><div class="big" id="state">—</div></div>
+   <div class="tms"><div class="tm"><small data-t="in">Check-in</small><b id="tin">—</b></div><div class="tm"><small data-t="outl">Check-out</small><b id="tout">—</b></div></div></div>
   <p class="m tip" id="dayoff"></p>
-  <p class="m tip">📷 <span data-t="scan">To check in or out, scan the office QR code with your phone camera.</span></p></div>
- <div class="card" id="cMonth"><h2><span data-t="month">This month</span> · <span id="mLabel"></span></h2>
-  <div class="stats"><div class="p"><b id="sP">0</b><span data-t="Present">On time</span></div><div class="l"><b id="sL">0</b><span data-t="Late">Late</span></div><div class="v"><b id="sV">0</b><span data-t="On Leave">On leave</span></div><div class="a"><b id="sA">0</b><span data-t="Absent">Absent</span></div></div>
-  <div class="cal" id="cal"></div></div>
- <div class="card" id="cEvents"><div class="evbar"><h2 data-t="upc">Upcoming holidays &amp; events</h2>
-  <div class="chips" id="evf"><button data-f="all" class="on" data-t="fAll">All</button><button data-f="holiday" data-t="holiday">Holiday</button><button data-f="event" data-t="event">Event</button></div></div>
-  <div class="strip" id="events"></div></div>
+  <div class="mh"><h2><span data-t="month">This month</span> · <span id="mLabel"></span></h2><span class="rate" id="rate"></span></div>
+  <div class="stats"><div class="t"><b id="sT">0</b><span data-t="total">Attended</span></div><div class="p"><b id="sP">0</b><span data-t="Present">On time</span></div><div class="l"><b id="sL">0</b><span data-t="Late">Late</span></div><div class="v"><b id="sV">0</b><span data-t="On Leave">On leave</span></div><div class="a"><b id="sA">0</b><span data-t="Absent">Absent</span></div></div>
+  <div class="scanWrap"><button class="scanBtn" id="scanBtn" type="button" aria-label="Scan QR"><i class="c1"></i><i class="c2"></i><span class="si">▣</span><b data-t="scanBtn">Scan QR</b></button>
+   <small class="sh" data-t="scanSub">Point the camera at the office QR code</small>
+   <a class="noqr" href="/checkin.html" data-t="noqr">QR not working? Check in with a selfie</a></div>
+  <button class="lnk" id="calBtn" type="button"><span data-t="viewCal">View calendar</span> <i>▾</i></button>
+  <div class="cal hide" id="cal"></div>
+  </div>
  <div class="card" id="cLeave"><div class="tabs" id="lvTabs"><button class="on" data-tab="new" data-t="lvNew">New request</button><button data-tab="hist"><span data-t="my">My requests</span><span class="n hide" id="lvN">0</span></button></div>
   <div id="pNew" class="form">
    <select id="lt"><option value="Annual"></option><option value="Sick"></option><option value="Unpaid"></option><option value="Wedding"></option><option value="Maternity"></option><option value="Bereavement"></option><option value="Other"></option></select>
@@ -109,19 +150,20 @@ button.s{background:none;color:var(--bad);border:1px solid var(--bad);border-rad
    <div class="two"><input id="ho" maxlength="100" placeholder="Handover to (colleague)" autocomplete="off"><input id="cp" type="tel" inputmode="tel" maxlength="30" placeholder="My contact phone" autocomplete="off"></div>
    <button class="main" id="send" data-t="send">Send request</button></div>
   <div id="pHist" class="hide"><div id="list"></div></div></div>
- <div class="card"><h2 data-t="pw">Change password</h2><div class="form">
+ <details class="card pwd"><summary data-t="pw">Change password</summary><div class="form" style="margin-top:12px">
   <input type="password" id="p0" placeholder="Current password" autocomplete="current-password">
-  <input type="password" id="p1" placeholder="New password (8+ characters)" autocomplete="new-password">
-  <button class="main" id="pwb" data-t="upd">Update password</button></div></div>
+  <input type="password" id="p1" placeholder="New password (10+ characters)" autocomplete="new-password">
+  <button class="main" id="pwb" data-t="upd">Update password</button></div></details>
 </main><div id="msg" role="status"></div>
+<div id="scanOv" role="dialog" aria-modal="true" aria-label="Scan QR"><div class="sbar"><b data-t="scanBtn">Scan QR</b><button type="button" id="scanClose" data-t="close">Close</button></div><video id="scanVid" playsinline muted></video><div class="frame"></div><div class="smsg" id="scanMsg"></div></div>
 <script>
-const T={en:{fAll:'All',lvNew:'New request',gSec:'Guarantor / witness',optl:'(optional)',oSec:'While on leave',relFam:'Family',relFri:'Friend',relCol:'Colleague',relSup:'Supervisor',relOth:'Other',ph_gn:'Guarantor full name',ph_rel:'Relationship',ph_gp:'Guarantor phone',ph_ho:'Handover to (colleague)',ph_cp:'My contact phone',gl:'Guarantor',hl:'Handover',cl:'Contact',my:'My requests',logout:'Logout',hello:'Welcome back,',status:'Status',today:'Today',in:'Check-in',outl:'Check-out',scan:'To check in or out, scan the office QR code with your phone camera.',lv:'Request leave',send:'Send request',pw:'Change password',upd:'Update password',month:'This month',upc:'Upcoming holidays & events',from:'From',to:'To',
+const T={en:{scanBtn:'Scan QR',scanSub:'Point the camera at the office QR code',close:'Close',scanHint:'Point the camera at the office QR code',scanBad:'This is not the office QR code.',scanNoCam:'Could not open the camera. Allow camera access, or scan with your phone camera app.',noqr:'QR not working? Check in with a selfie',total:'Attended',viewCal:'View calendar',hideCal:'Hide calendar',rateL:'attendance',fAll:'All',lvNew:'New request',gSec:'Guarantor / witness',optl:'(optional)',oSec:'While on leave',relFam:'Family',relFri:'Friend',relCol:'Colleague',relSup:'Supervisor',relOth:'Other',ph_gn:'Guarantor full name',ph_rel:'Relationship',ph_gp:'Guarantor phone',ph_ho:'Handover to (colleague)',ph_cp:'My contact phone',gl:'Guarantor',hl:'Handover',cl:'Contact',my:'My requests',logout:'Logout',hello:'Welcome back,',status:'Status',today:'Today',in:'Check-in',outl:'Check-out',scan:'To check in or out, scan the office QR code with your phone camera.',lv:'Request leave',send:'Send request',pw:'Change password',upd:'Update password',month:'This month',upc:'Upcoming holidays & events',from:'From',to:'To',
   Present:'On time',Late:'Late','On Leave':'On leave',Absent:'Absent',Pending:'Not checked in','Day Off':'Day off',Annual:'Annual leave',Sick:'Sick leave',Unpaid:'Unpaid leave',Wedding:'Wedding leave',Maternity:'Maternity leave',Bereavement:'Bereavement leave',Other:'Other',gReq:'Required for leave longer than 3 days',gNeed:'Please enter the guarantor name and phone (required for leave longer than 3 days).',
-  PendingS:'Pending',Approved:'Approved',Rejected:'Rejected',cancel:'Cancel',reason:'Reason',cur:'Current password',nw:'New password (8+ characters)',none:'Nothing yet',holiday:'Holiday',event:'Event',
+  PendingS:'Pending',Approved:'Approved',Rejected:'Rejected',cancel:'Cancel',reason:'Reason',cur:'Current password',nw:'New password (10+ characters)',none:'Nothing yet',holiday:'Holiday',event:'Event',
   mustPw:'For your security, please set a new password before you continue.',noProf:'Your account is not linked to an employee profile yet. Please ask your admin to link it.',sent:'Request sent',cancelled:'Request cancelled',pwdone:'Password updated',ask:'Cancel this leave request?',weekdays:['M','T','W','T','F','S','S'],dayoff:'Day off: '},
- km:{fAll:'ទាំងអស់',lvNew:'ស្នើសុំថ្មី',gSec:'អ្នកធានា / សាក្សី',optl:'(ស្រេចចិត្ត)',oSec:'ពេលឈប់សម្រាក',relFam:'ក្រុមគ្រួសារ',relFri:'មិត្តភក្តិ',relCol:'ដៃគូការងារ',relSup:'ប្រធាន',relOth:'ផ្សេងៗ',ph_gn:'ឈ្មោះពេញអ្នកធានា',ph_rel:'ទំនាក់ទំនង',ph_gp:'លេខទូរស័ព្ទអ្នកធានា',ph_ho:'ប្រគល់ការងារឲ្យ (ដៃគូ)',ph_cp:'លេខទូរស័ព្ទទំនាក់ទំនងខ្ញុំ',gl:'អ្នកធានា',hl:'ប្រគល់ការងារ',cl:'ទំនាក់ទំនង',my:'សំណើរបស់ខ្ញុំ',logout:'ចាកចេញ',hello:'សូមស្វាគមន៍ត្រឡប់មកវិញ',status:'ស្ថានភាព',today:'ថ្ងៃនេះ',in:'ម៉ោងចូល',outl:'ម៉ោងចេញ',scan:'ដើម្បីចុះវត្តមាន សូមស្កេន QR របស់ការិយាល័យដោយកាមេរ៉ាទូរស័ព្ទ។',lv:'ស្នើសុំច្បាប់',send:'ផ្ញើសំណើ',pw:'ប្តូរពាក្យសម្ងាត់',upd:'ធ្វើបច្ចុប្បន្នភាព',month:'ខែនេះ',upc:'ថ្ងៃឈប់ និងព្រឹត្តិការណ៍ខាងមុខ',from:'ចាប់ពី',to:'ដល់',
+ km:{scanBtn:'ស្កេន QR',scanSub:'ចង្អុលកាមេរ៉ាទៅ QR របស់ការិយាល័យ',close:'បិទ',scanHint:'ចង្អុលកាមេរ៉ាទៅ QR របស់ការិយាល័យ',scanBad:'នេះមិនមែនជា QR របស់ការិយាល័យទេ។',scanNoCam:'មិនអាចបើកកាមេរ៉ាបានទេ។ សូមអនុញ្ញាតកាមេរ៉ា ឬស្កេនដោយកម្មវិធីកាមេរ៉ាទូរស័ព្ទ។',noqr:'QR ប្រើមិនបាន? ចុះវត្តមានដោយ selfie',total:'មកធ្វើការ',viewCal:'មើលប្រតិទិន',hideCal:'លាក់ប្រតិទិន',rateL:'វត្តមាន',fAll:'ទាំងអស់',lvNew:'ស្នើសុំថ្មី',gSec:'អ្នកធានា / សាក្សី',optl:'(ស្រេចចិត្ត)',oSec:'ពេលឈប់សម្រាក',relFam:'ក្រុមគ្រួសារ',relFri:'មិត្តភក្តិ',relCol:'ដៃគូការងារ',relSup:'ប្រធាន',relOth:'ផ្សេងៗ',ph_gn:'ឈ្មោះពេញអ្នកធានា',ph_rel:'ទំនាក់ទំនង',ph_gp:'លេខទូរស័ព្ទអ្នកធានា',ph_ho:'ប្រគល់ការងារឲ្យ (ដៃគូ)',ph_cp:'លេខទូរស័ព្ទទំនាក់ទំនងខ្ញុំ',gl:'អ្នកធានា',hl:'ប្រគល់ការងារ',cl:'ទំនាក់ទំនង',my:'សំណើរបស់ខ្ញុំ',logout:'ចាកចេញ',hello:'សូមស្វាគមន៍ត្រឡប់មកវិញ',status:'ស្ថានភាព',today:'ថ្ងៃនេះ',in:'ម៉ោងចូល',outl:'ម៉ោងចេញ',scan:'ដើម្បីចុះវត្តមាន សូមស្កេន QR របស់ការិយាល័យដោយកាមេរ៉ាទូរស័ព្ទ។',lv:'ស្នើសុំច្បាប់',send:'ផ្ញើសំណើ',pw:'ប្តូរពាក្យសម្ងាត់',upd:'ធ្វើបច្ចុប្បន្នភាព',month:'ខែនេះ',upc:'ថ្ងៃឈប់ និងព្រឹត្តិការណ៍ខាងមុខ',from:'ចាប់ពី',to:'ដល់',
   Present:'ទាន់ពេល',Late:'យឺត','On Leave':'ឈប់សម្រាក',Absent:'អវត្តមាន',Pending:'មិនទាន់ចុះវត្តមាន','Day Off':'ថ្ងៃឈប់សម្រាក',Annual:'ច្បាប់ប្រចាំឆ្នាំ',Sick:'ច្បាប់ឈឺ',Unpaid:'ច្បាប់គ្មានប្រាក់ខែ',Wedding:'ច្បាប់មង្គលការ',Maternity:'ច្បាប់លំហែមាតុភាព',Bereavement:'ច្បាប់មរណភាព',Other:'ផ្សេងៗ',gReq:'ត្រូវបំពេញ បើច្បាប់លើសពី ៣ ថ្ងៃ',gNeed:'សូមបំពេញឈ្មោះ និងលេខទូរស័ព្ទអ្នកធានា (ត្រូវការ បើច្បាប់លើសពី ៣ ថ្ងៃ)។',
-  PendingS:'កំពុងរង់ចាំ',Approved:'អនុម័ត',Rejected:'បដិសេធ',cancel:'បោះបង់',reason:'មូលហេតុ',cur:'ពាក្យសម្ងាត់បច្ចុប្បន្ន',nw:'ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៨ តួ)',none:'មិនទាន់មាន',holiday:'ថ្ងៃឈប់',event:'ព្រឹត្តិការណ៍',
+  PendingS:'កំពុងរង់ចាំ',Approved:'អនុម័ត',Rejected:'បដិសេធ',cancel:'បោះបង់',reason:'មូលហេតុ',cur:'ពាក្យសម្ងាត់បច្ចុប្បន្ន',nw:'ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ១០ តួ)',none:'មិនទាន់មាន',holiday:'ថ្ងៃឈប់',event:'ព្រឹត្តិការណ៍',
   mustPw:'ដើម្បីសុវត្ថិភាព សូមកំណត់ពាក្យសម្ងាត់ថ្មីជាមុនសិន ទើបបន្តបាន។',noProf:'គណនីរបស់អ្នកមិនទាន់ត្រូវបានភ្ជាប់ទៅប្រវត្តិរូបបុគ្គលិកទេ។ សូមស្នើអ្នកគ្រប់គ្រងភ្ជាប់ឲ្យ។',sent:'បានផ្ញើសំណើ',cancelled:'បានបោះបង់សំណើ',pwdone:'បានប្តូរពាក្យសម្ងាត់',ask:'បោះបង់សំណើច្បាប់នេះមែនទេ?',weekdays:['ច','អ','ព','ព្រ','ស','ស','អា'],dayoff:'ថ្ងៃឈប់៖ '}};
 let lang=localStorage.getItem('st_lang')||localStorage.getItem('st-lang');lang=lang==='km'?'km':'en';
 let theme=localStorage.getItem('st_theme')||localStorage.getItem('st-theme')||'light';
@@ -139,25 +181,22 @@ function lab(){document.documentElement.lang=lang;document.querySelectorAll('[da
  $('#lr').placeholder=t('reason');$('#gn').placeholder=t('ph_gn');$('#gp').placeholder=t('ph_gp');$('#ho').placeholder=t('ph_ho');$('#cp').placeholder=t('ph_cp');
  ['','Family','Friend','Colleague','Supervisor','Other'].forEach((k,i)=>$('#gr').options[i].textContent=i?t({Family:'relFam',Friend:'relFri',Colleague:'relCol',Supervisor:'relSup',Other:'relOth'}[k]):t('ph_rel'));$('#p0').placeholder=t('cur');$('#p1').placeholder=t('nw');if(me)$('#who').textContent=nm()}
 const ymd=d=>d.toLocaleDateString('en-CA');
-function setLocked(v){locked=v;$('#pwBanner').classList.toggle('hide',!v);['cToday','cMonth','cEvents','cLeave'].forEach(i=>$('#'+i).classList.toggle('hide',v))}
+function setLocked(v){locked=v;$('#pwBanner').classList.toggle('hide',!v);['cOverview','cLeave'].forEach(i=>$('#'+i).classList.toggle('hide',v))}
 function drawMonth(m){
  $('#mLabel').textContent=m.month;$('#sP').textContent=m.present??0;$('#sL').textContent=m.late??0;$('#sV').textContent=m.onLeave??0;$('#sA').textContent=m.absent??0;
+ const P=m.present??0,L=m.late??0,V=m.onLeave??0,A=m.absent??0,att=P+L,tot=P+L+V+A;
+ $('#sT').textContent=att;
+ $('#rate').textContent=(att+A)?Math.round(att/(att+A)*100)+'% '+t('rateL'):'';
  const first=new Date(m.month+'-01T00:00:00'),pad=(first.getDay()+6)%7,td=ymd(new Date());
  $('#cal').innerHTML=t('weekdays').map(d=>`<i>${esc(d)}</i>`).join('')+'<span></span>'.repeat(pad)+(m.days||[]).map(d=>`<div class="${esc(d.state).replace(/ /g,'')}${d.date===td?' t':''}" title="${esc(t(d.state))}">${+d.date.slice(8)}</div>`).join('');
 }
-let evData=[],evF='all';
-function drawEvents(){
- const mo=new Date().getFullYear();const loc=lang==='km'?'km-KH':'en';
- const list=evData.filter(e=>evF==='all'||e.type===evF).slice(0,12);
- $('#events').innerHTML=list.map(e=>{const d=new Date(e.date+'T00:00:00');return `<div class="ev ${esc(e.type)}" title="${esc(e.date)}"><div class="d"><b>${d.getDate()}</b><i>${esc(d.toLocaleDateString(loc,{month:'short'}))}${d.getFullYear()!==mo?' '+String(d.getFullYear()).slice(2):''}</i></div><span>${esc(lang==='km'?e.title_kh||e.title_en:e.title_en)}</span></div>`}).join('')||`<p class="m">${t('none')}</p>`;
-}
-$('#evf').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;evF=b.dataset.f;document.querySelectorAll('#evf button').forEach(x=>x.classList.toggle('on',x===b));drawEvents()};
+$('#calBtn').onclick=()=>{const o=$('#cal').classList.toggle('hide');$('#calBtn').classList.toggle('open',!o);$('#calBtn span').dataset.t=o?'viewCal':'hideCal';$('#calBtn span').textContent=t(o?'viewCal':'hideCal')};
 $('#lvTabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('#lvTabs button').forEach(x=>x.classList.toggle('on',x===b));$('#pNew').classList.toggle('hide',b.dataset.tab!=='new');$('#pHist').classList.toggle('hide',b.dataset.tab!=='hist')};
 async function load(){
  me=await api('/api/me');
- if(me.role==='admin')return location.replace('/');
+ if(me.role==='admin')return location.replace('/admin');
  $('#who').textContent=nm();$('#sub').textContent='@'+me.username;
- $('#av').textContent=(nm()[0]||'?').toUpperCase();
+ if(!$('#av img'))$('#av').textContent=(nm()[0]||'?').toUpperCase();
  if(me.mustChangePassword){setLocked(true);return}
  if(locked)setLocked(false);
  if(me.employeeId&&!load.ph){load.ph=1;const im=new Image();im.alt='';im.onload=()=>{$('#av').textContent='';$('#av').appendChild(im)};im.src='/api/v2/employees/'+me.employeeId+'/photo'}
@@ -168,10 +207,8 @@ async function load(){
  const a=att[0]||{},st=a.state||'Pending';
  $('#state').textContent=t(st);$('#stateBox').className='state '+st.replace(/ /g,'');$('#tin').textContent=(a.check_in||'—').slice(0,5);$('#tout').textContent=(a.check_out||'—').slice(0,5);
  $('#dayoff').textContent=a.dayOff?t('dayoff')+(a.dayOff.name?(lang==='km'?a.dayOff.name.kh:a.dayOff.name.en)||'':''):'';
- if(sum&&sum.month)drawMonth(sum.month);else $('#cMonth').classList.add('hide');
- if(sum&&sum.month&&!locked)$('#cMonth').classList.remove('hide');
+ if(sum&&sum.month)drawMonth(sum.month);else{['sT','sP','sL','sV','sA'].forEach(i=>$('#'+i).textContent='—');$('#rate').textContent=''}
  const today=ymd(new Date());
- evData=cal.filter(e=>e.date>=today).sort((x,y)=>x.date.localeCompare(y.date)||String(x.time).localeCompare(String(y.time)));drawEvents();
  const pend=lv.filter(l=>l.status==='Pending').length;$('#lvN').textContent=pend;$('#lvN').classList.toggle('hide',!pend);
  $('#list').innerHTML=lv.map(l=>{const x=[];if(l.guarantor_name)x.push(`${esc(t('gl'))}: <b>${esc(l.guarantor_name)}</b>${l.guarantor_relation?' ('+esc(t({Family:'relFam',Friend:'relFri',Colleague:'relCol',Supervisor:'relSup',Other:'relOth'}[l.guarantor_relation]||'relOth'))+')':''}${l.guarantor_phone?' · '+esc(l.guarantor_phone):''}`);if(l.handover_to)x.push(`${esc(t('hl'))}: <b>${esc(l.handover_to)}</b>`);if(l.contact_phone)x.push(`${esc(t('cl'))}: ${esc(l.contact_phone)}`);
   return `<div class="row"><div><div>${esc(t(l.leave_type))} · ${esc(l.start_date)} → ${esc(l.end_date)}</div>${l.reason?`<div class="sub2">${esc(l.reason)}</div>`:''}${x.map(i=>`<div class="sub2">${i}</div>`).join('')}</div><span style="white-space:nowrap"><b class="pill ${esc(l.status)}">${esc(t(l.status==='Pending'?'PendingS':l.status))}</b>${l.status==='Pending'?` <button class="s" data-c="${+l.id}">${t('cancel')}</button>`:''}</span></div>`}).join('')||`<p class="m">${t('none')}</p>`;
@@ -188,4 +225,38 @@ function gMark(){const n=needG();$('#gOpt').textContent=n?t('gReq'):t('optl');$(
 ['#la','#lb'].forEach(i=>$(i).addEventListener('change',()=>{if($('#lb').value<$('#la').value)$('#lb').value=$('#la').value;gMark()}));
 const d0=ymd(new Date());$('#la').value=$('#lb').value=d0;$('#la').min=$('#lb').min=d0;
 applyTheme();lab();tick();setInterval(()=>document.hidden||locked||tick(),30000);
+
+// ===== ស្កេន QR ក្នុង app (កាមេរ៉ាក្រោយ + jsQR) =====
+(function(){
+ const ov=$('#scanOv'),vid=$('#scanVid'),msg=$('#scanMsg');let stream=null,raf=0,jsq=null;
+ const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+ function loadJsq(){return jsq||(jsq=new Promise((ok,no)=>{if(window.jsQR)return ok();const x=document.createElement('script');x.src='/js/jsQR.js';x.onload=ok;x.onerror=no;document.head.appendChild(x)}))}
+ function stop(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.srcObject=null;ov.classList.remove('on')}
+ function tick(){
+  if(!stream)return;
+  if(vid.readyState>=2&&vid.videoWidth){
+   const k=Math.min(1,480/vid.videoWidth);cv.width=Math.round(vid.videoWidth*k);cv.height=Math.round(vid.videoHeight*k);
+   cx.drawImage(vid,0,0,cv.width,cv.height);
+   const r=window.jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
+   if(r&&r.data){
+    let tok=null;try{const u=new URL(r.data,location.origin);if(/\/checkin\.html$/.test(u.pathname))tok=u.searchParams.get('t')}catch(e){}
+    if(tok){stop();location.href='/checkin.html?t='+encodeURIComponent(tok);return}
+    msg.textContent=t('scanBad');
+   }
+  }
+  raf=requestAnimationFrame(tick);
+ }
+ $('#scanBtn').onclick=async()=>{
+  msg.textContent=t('scanHint');ov.classList.add('on');
+  try{
+   if(!navigator.mediaDevices||!window.isSecureContext)throw 0;
+   await loadJsq();
+   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+   vid.srcObject=stream;await vid.play();tick();
+  }catch(e){msg.textContent=t('scanNoCam')}
+ };
+ $('#scanClose').onclick=stop;
+})();
+
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 </script></body></html>
