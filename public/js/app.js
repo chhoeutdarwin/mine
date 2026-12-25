@@ -527,7 +527,12 @@ const photoCss = list => {
 async function sendPhoto(id, data) { // data: '' = លុប, data URL = ថ្មី
   const url = `/api/v2/employees/${id}/photo`;
   if (data === '') return api(url, 'DELETE');
-  const blob = await (await fetch(data)).blob();
+  // data URL => Blob ដោយមិនប្រើ fetch(data:) (CSP connect-src ហាម)
+  const m = /^data:([^;,]+);base64,(.*)$/.exec(data);
+  if (!m) throw new Error('Bad image');
+  const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: m[1] });
   const r = await fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Upload failed');
 }

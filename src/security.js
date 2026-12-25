@@ -10,7 +10,7 @@ module.exports = (app, db) => {
       // ទីតាំងប្រើបានតែលើគេហទំព័ររបស់យើង (ចាំបាច់សម្រាប់ check-in) កាមេរ៉ា/មីក្រូផូនបិទ
       'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()',
     });
-    res.set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+    res.set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if (production) res.set('Strict-Transport-Security', 'max-age=15552000'); // ប្រើ HTTPS ជានិច្ច
     if (/\.backup\.html$/i.test(req.path)) return res.status(404).end();
     const origin = req.get('origin');
