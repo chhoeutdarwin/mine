@@ -164,8 +164,8 @@ function renderDash() {
   drawBars();
   // ថ្ងៃនេះ: បង្ហាញតែអ្នកដែលបានចុះវត្តមាន អ្នកចុះចុងក្រោយនៅលើគេ
   const rows = E.filter(e => e.i !== '—').sort((a, b) => b.i.localeCompare(a.i)).slice(0, 8);
-  $('#todayRows').innerHTML = rows.map(e => `<tr><td>${person(e)}</td><td>${t('d' + e.d)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${chip(e.s)}</td></tr>`).join('')
-    || `<tr><td colspan="5" class="hint" style="text-align:center;padding:22px 12px">${t('noCheckin')}</td></tr>`;
+  $('#todayRows').innerHTML = rows.map((e, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td>${t('d' + e.d)}</td><td class="tnum">${e.i}</td><td class="tnum">${e.o}</td><td>${chip(e.s)}</td></tr>`).join('')
+    || `<tr><td colspan="6" class="hint" style="text-align:center;padding:22px 12px">${t('noCheckin')}</td></tr>`;
   $('#liveCount').textContent = t('live', { n: E.filter(e => e.i !== '—').length });
   renderLeaveList();
 }
@@ -241,10 +241,10 @@ function renderTeam() {
   const q = empQ.toLowerCase();
   const rows = E.filter(e => (!q || (e.kh + e.en + e.id + e.pos[0] + e.ph).toLowerCase().includes(q)) && (deptF === '' || String(e.d) === deptF)
     && (empF === 'all' || (empF === 'leave' ? e.s === 'leave' : e.s !== 'leave')));
-  $('#empRows').innerHTML = rows.map(e => `<tr><td>${person(e)}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td>${esc(e.pos[0])}</td><td>${t('d' + e.d)}</td><td class="tnum">${esc(e.ph)}</td><td class="tnum">${esc(e.j)}</td>
+  $('#empRows').innerHTML = rows.map((e, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td>${esc(e.pos[0])}</td><td>${t('d' + e.d)}</td><td class="tnum">${esc(e.ph)}</td><td class="tnum">${esc(e.j)}</td>
     <td>${e.s === 'leave' ? chip('leave') : `<span class="chip ok">${t('st_active')}</span>`}</td>
     <td class="r"><span class="row-act"><button class="mini" data-x="view" data-id="${e.num}" aria-label="${t('nProf')}" title="${t('nProf')}">${ico('eye')}</button><button class="mini" data-x="edit" data-id="${e.num}" aria-label="${t('editProf')}" title="${t('editProf')}">${ico('edit')}</button><button class="mini del" data-x="del" data-id="${e.num}" aria-label="${t('delOk2')}" title="${t('delOk2')}">${ico('trash')}</button></span></td></tr>`).join('')
-    || '<tr><td colspan="8" class="empty" style="text-align:center;padding:28px">—</td></tr>';
+    || '<tr><td colspan="9" class="empty" style="text-align:center;padding:28px">—</td></tr>';
   $('#empCount').textContent = t('nm', { n: rows.length });
   $('#teamSub').textContent = `${E.length} ${L('employees', 'នាក់')}`;
   // អតីតបុគ្គលិក (ស្តារវិញ ឬលុបជាអចិន្ត្រៃយ៍)
@@ -362,7 +362,7 @@ function drawAttendance() {
   const d = dayData || { date: dash.today, rows: dash.rows, dayOff: dash.dayOff };
   const isToday = d.date === dash.today;
   const month = reportMonth || dash.today.slice(0, 7);
-  const rows = d.rows.map(r => {
+  const rows = d.rows.map((r, i) => {
     const e = vmFromRow(r), s = STATE[r.state] || 'pending';
     let act = '';
     if (isToday) {
@@ -372,21 +372,21 @@ function drawAttendance() {
       if (r.check_in || s === 'absent') act += `<button class="btn ghost sm" data-x="clear" data-id="${r.id}" title="${L('Remove today’s record', 'សម្អាតកំណត់ត្រាថ្ងៃនេះ')}">${t('bUndo')}</button>`;
     }
     const method = r.check_in_method === 'qr' ? t('mQr') : r.check_in_method === 'manual' ? t('mManual') : '—';
-    return `<tr><td>${person(e)}</td><td class="tnum">${hm5(r.check_in)}</td><td class="tnum">${hm5(r.check_out)}</td><td>${method}</td><td class="tnum">${r.check_in_dist != null ? r.check_in_dist + ' m' : '—'}</td><td>${chip(s)}</td><td class="r">${act}</td></tr>`;
-  }).join('') || `<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`;
+    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum">${hm5(r.check_in)}</td><td class="tnum">${hm5(r.check_out)}</td><td>${method}</td><td class="tnum">${r.check_in_dist != null ? r.check_in_dist + ' m' : '—'}</td><td>${chip(s)}</td><td class="r">${act}</td></tr>`;
+  }).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`;
   const note = d.dayOff ? `<div class="banner info">${ico('cal')}${d.dayOff.name ? esc(lang === 'km' ? d.dayOff.name.kh : d.dayOff.name.en) : t(d.dayOff.reason === 'holiday' ? 'dayHoliday' : 'dayWeekend')}</div>` : '';
-  const rp = report ? report.rows.map(r => {
+  const rp = report ? report.rows.map((r, i) => {
     const e = vmFromRow(r);
-    return `<tr><td>${person(e)}</td><td class="tnum">${r.workingDays}</td><td class="tnum">${r.present}</td><td class="tnum">${r.late}</td><td class="tnum">${r.onLeave}</td><td class="tnum">${r.absent}</td><td class="tnum">${r.rate === null ? '—' : r.rate + '%'}</td></tr>`;
-  }).join('') || `<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>` : '<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">…</td></tr>';
+    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum">${r.workingDays}</td><td class="tnum">${r.present}</td><td class="tnum">${r.late}</td><td class="tnum">${r.onLeave}</td><td class="tnum">${r.absent}</td><td class="tnum">${r.rate === null ? '—' : r.rate + '%'}</td></tr>`;
+  }).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>` : '<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">…</td></tr>';
   $('#v-attendance').innerHTML = `<div class="page-head"><div><h2>${t('t_attendance')}</h2><p>${isToday ? '' : t('histNote')}</p></div>
       <div class="actions"><label class="row-flex"><span class="help">${t('dateLbl')}</span><input class="inp" type="date" id="attDate" value="${d.date}" max="${dash.today}" style="width:160px"></label>
       <button class="btn ghost" data-x="today">${t('today')}</button><button class="btn ghost" data-x="exportday">${ico('dl')}<span>${t('exportDay')}</span></button></div></div>
     ${note}
-    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thEmp')}</th><th>${t('thIn')}</th><th>${t('thOut')}</th><th>${t('thMethod')}</th><th>${t('thDist')}</th><th>${t('thStatus')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thIn')}</th><th>${t('thOut')}</th><th>${t('thMethod')}</th><th>${t('thDist')}</th><th>${t('thStatus')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
     <div class="page-head" style="margin-top:8px"><div><h2 style="font-size:18px">${t('rpH')}</h2></div>
       <div class="actions"><input class="inp" type="month" id="rpMonth" value="${month}" max="${dash.today.slice(0, 7)}" style="width:170px"><a class="btn ghost" href="/api/reports/monthly?month=${month}&format=csv">${ico('dl')}<span>${t('rpDl')}</span></a></div></div>
-    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thEmp')}</th><th>${t('thWork')}</th><th>${t('thOnTime')}</th><th>${t('thLateC')}</th><th>${t('thLeaveC')}</th><th>${t('thAbs')}</th><th>${t('thRate')}</th></tr></thead><tbody>${rp}</tbody></table></div></div>`;
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thWork')}</th><th>${t('thOnTime')}</th><th>${t('thLateC')}</th><th>${t('thLeaveC')}</th><th>${t('thAbs')}</th><th>${t('thRate')}</th></tr></thead><tbody>${rp}</tbody></table></div></div>`;
 }
 async function loadDay(date) { attDate = date === dash.today ? '' : date; await load(true); }
 async function loadReport(month) {
@@ -410,7 +410,7 @@ function drawLeave() {
   const stName = { Pending: t('lvPending'), Approved: t('lvApproved'), Rejected: t('lvRejected') };
   const stCls = { Pending: 'late', Approved: 'ok', Rejected: 'absent' };
   const today = dash ? dash.today : ymd(new Date());
-  const row = l => `<tr><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td>${esc(l.reason || '')}${l.guarantor_name ? `<br><small style="color:var(--muted)">🤝 ${esc(l.guarantor_name)}${l.guarantor_phone ? ' · ' + esc(l.guarantor_phone) : ''}${l.handover_to ? ' · ' + esc(l.handover_to) : ''}</small>` : ''}</td>
+  const row = (l, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td>${esc(l.reason || '')}${l.guarantor_name ? `<br><small style="color:var(--muted)">🤝 ${esc(l.guarantor_name)}${l.guarantor_phone ? ' · ' + esc(l.guarantor_phone) : ''}${l.handover_to ? ' · ' + esc(l.handover_to) : ''}</small>` : ''}</td>
     <td><span class="chip ${stCls[l.status]}">${stName[l.status]}</span></td>
     <td class="r"><span class="row-act">${l.status === 'Pending' ? `<button class="btn sm" data-x="approve" data-id="${l.id}">${t('approve')}</button> <button class="btn ghost sm" data-x="reject" data-id="${l.id}">${t('reject')}</button>` : ''}
       <button class="mini del" data-x="lvdel" data-id="${l.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`;
@@ -421,24 +421,24 @@ function drawLeave() {
       <input class="inp" style="width:160px" type="date" id="lv-a" value="${today}"><input class="inp" style="width:160px" type="date" id="lv-b" value="${today}">
       <input class="inp" style="width:220px;flex:1" id="lv-r" maxlength="200" placeholder="${t('phReason')}"><button class="btn" data-x="leave">${t('lvReq')}</button></div></div>
     <div class="card"><div class="toolbar"><div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${leaveFilter === f ? 'on' : ''}" data-x="lvfilter" data-id="${f}">${f === 'all' ? t('lvAll') : stName[f]}</button>`).join('')}</div></div>
-      <div class="tbl-wrap"><table><thead><tr><th>${t('thEmp')}</th><th>${t('thType')}</th><th>${t('thDates')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead>
-      <tbody>${list.map(row).join('') || `<tr><td colspan="6" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>`;
+      <div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thType')}</th><th>${t('thDates')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead>
+      <tbody>${list.map(row).join('') || `<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>`;
 }
 
 /* ---------- 13. គណនី ---------- */
 function renderAcc() {
   const q = accQ.toLowerCase();
   const emp = id => E.find(e => e.num === id);
-  $('#accRows').innerHTML = users.filter(u => (accF === 'all' || u.role === accF) && u.username.toLowerCase().includes(q)).map(u => {
+  $('#accRows').innerHTML = users.filter(u => (accF === 'all' || u.role === accF) && u.username.toLowerCase().includes(q)).map((u, i) => {
     const e = emp(u.employee_id);
-    return `<tr><td><b>${esc(u.username)}</b>${u.id === me.id ? ` <span class="chip plain" style="height:20px;font-size:11px;margin-left:4px">${t('you')}</span>` : ''}</td>
+    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td><b>${esc(u.username)}</b>${u.id === me.id ? ` <span class="chip plain" style="height:20px;font-size:11px;margin-left:4px">${t('you')}</span>` : ''}</td>
       <td>${u.role === 'admin' ? `<span class="chip role">${t('roleAdm')}</span>` : `<span class="chip plain">${t('roleEmp')}</span>`}</td>
       <td>${e ? esc(nameOf(e)) : '—'}</td><td class="tnum">${u.last_login_at || '—'}</td>
       <td>${u.status === 'locked' ? `<span class="chip absent">${t('locked')}</span>` : u.must_change_password ? `<span class="chip late">${t('mustCh')}</span>` : `<span class="chip ok">${t('st_active')}</span>`}</td>
       <td class="r"><span class="row-act">${u.status === 'locked' ? `<button class="mini" data-x="unlock" data-id="${u.id}" aria-label="${t('unlock')}" title="${t('unlock')}" style="color:var(--accent-ink)">${ico('unlock')}</button>` : ''}
         <button class="mini" data-x="reset" data-id="${u.id}" aria-label="${t('reset')}" title="${t('reset')}">${ico('key')}</button>
         ${u.id === me.id ? '' : `<button class="mini del" data-x="deluser" data-id="${u.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button>`}</span></td></tr>`;
-  }).join('') || '<tr><td colspan="6" class="empty" style="text-align:center;padding:24px">—</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">—</td></tr>';
   $('#accCount').textContent = users.length;
   const week = users.filter(u => u.last_login_at && Date.now() - new Date(u.last_login_at.replace(' ', 'T')) < 7 * 864e5).length;
   const nums = [users.length, users.filter(u => u.role === 'admin').length, week, users.filter(u => u.status === 'locked').length];
@@ -486,8 +486,8 @@ function drawQR() {
     </div>
     <div class="card card-b" style="margin-top:16px"><h3 style="margin:0 0 4px">${L('Needs review', 'ត្រូវពិនិត្យ')}</h3>
       <p class="help" style="margin:0 0 10px">${L('Pending = not on office Wi-Fi. "No QR" = checked in with a selfie. Last 30 days.', 'Pending = មិនបានភ្ជាប់ Wi-Fi ការិយាល័យ។ "គ្មាន QR" = ចុះវត្តមានដោយ selfie។ ៣០ ថ្ងៃចុងក្រោយ។')}</p>
-      <div class="tbl-wrap"><table style="min-width:620px"><thead><tr><th>${L('Date', 'ថ្ងៃ')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Method', 'វិធី')}</th><th>${L('Status', 'ស្ថានភាព')}</th><th>IP</th><th>Selfie</th><th></th></tr></thead><tbody>
-      ${(reviewRows || []).map(r => `<tr><td>${esc(String(r.work_date).slice(0, 10))}<br><small>${esc(String(r.check_in || '').slice(0, 5))}${r.check_out ? ' – ' + esc(String(r.check_out).slice(0, 5)) : ''}</small></td><td>${esc(r.name)}</td>
+      <div class="tbl-wrap"><table style="min-width:660px"><thead><tr><th>#</th><th>${L('Date', 'ថ្ងៃ')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Method', 'វិធី')}</th><th>${L('Status', 'ស្ថានភាព')}</th><th>IP</th><th>Selfie</th><th></th></tr></thead><tbody>
+      ${(reviewRows || []).map((r, i) => `<tr><td class="tnum" style="color:var(--muted)">${i + 1}</td><td>${esc(String(r.work_date).slice(0, 10))}<br><small>${esc(String(r.check_in || '').slice(0, 5))}${r.check_out ? ' – ' + esc(String(r.check_out).slice(0, 5)) : ''}</small></td><td>${esc(r.name)}</td>
         <td>${r.flagged_no_qr ? `<span class="chip">${L('No QR', 'គ្មាន QR')}</span>` : 'QR'}</td>
         <td><span class="chip ${r.approval_status === 'approved' ? 'ok' : ''}">${esc(({ approved: L('Approved', 'បានយល់ព្រម'), pending: 'Pending', rejected: L('Rejected', 'បដិសេធ') })[r.approval_status] || r.approval_status)}</span></td>
         <td>${esc(r.ip || '—')}</td>
@@ -495,11 +495,11 @@ function drawQR() {
         <td>${r.approval_status === 'rejected' ? '' : `<span class="row-act">${r.approval_status !== 'approved' ? `<button class="btn ghost sm" data-x="reviewok" data-id="${r.id}">${L('Approve', 'យល់ព្រម')}</button>` : ''}<button class="btn ghost sm" data-x="reviewno" data-id="${r.id}">${L('Reject', 'បដិសេធ')}</button></span>`}</td></tr>`).join('') || `<tr><td colspan="7" style="color:var(--muted)">${L('Nothing to review', 'គ្មានអ្វីត្រូវពិនិត្យ')}</td></tr>`}
       </tbody></table></div></div>
     <div class="card card-b" style="margin-top:16px"><h3 style="margin:0 0 10px">${L('Recent scans', 'ការស្កេនថ្មីៗ')}</h3>
-      <div class="tbl-wrap"><table style="min-width:560px"><thead><tr><th>${L('Time', 'ពេល')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Result', 'លទ្ធផល')}</th><th>${L('Distance', 'ចម្ងាយ')}</th><th>IP</th><th>Selfie</th></tr></thead><tbody>
-      ${(scanLogs || []).map(r => `<tr><td>${esc(String(r.created_at).replace('T', ' ').slice(0, 16))}</td><td>${esc(r.name || '—')} · ${r.action === 'out' ? L('out', 'ចេញ') : L('in', 'ចូល')}</td>
+      <div class="tbl-wrap"><table style="min-width:600px"><thead><tr><th>#</th><th>${L('Time', 'ពេល')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Result', 'លទ្ធផល')}</th><th>${L('Distance', 'ចម្ងាយ')}</th><th>IP</th><th>Selfie</th></tr></thead><tbody>
+      ${(scanLogs || []).map((r, i) => `<tr><td class="tnum" style="color:var(--muted)">${i + 1}</td><td>${esc(String(r.created_at).replace('T', ' ').slice(0, 16))}</td><td>${esc(r.name || '—')} · ${r.action === 'out' ? L('out', 'ចេញ') : L('in', 'ចូល')}</td>
         <td>${r.result === 'ok' ? `<span class="chip ok">OK</span>` : `<span class="chip">${esc(({ too_far: L('Too far', 'ឆ្ងាយពេក'), pending: 'Pending', fallback_limit: L('Limit reached', 'លើសកំណត់'), weak_gps: L('Weak GPS', 'GPS ខ្សោយ') })[r.result] || r.result)}</span>`}</td>
         <td>${r.distance == null ? '—' : r.distance + ' m'}</td><td>${esc(r.ip || '—')}</td>
-        <td>${r.selfie ? `<a target="_blank" rel="noopener" href="/api/selfies/${encodeURIComponent(r.selfie)}">${L('View', 'មើល')}</a>` : '—'}</td></tr>`).join('') || `<tr><td colspan="6" style="color:var(--muted)">${L('No scans yet', 'មិនទាន់មានការស្កេន')}</td></tr>`}
+        <td>${r.selfie ? `<a target="_blank" rel="noopener" href="/api/selfies/${encodeURIComponent(r.selfie)}">${L('View', 'មើល')}</a>` : '—'}</td></tr>`).join('') || `<tr><td colspan="7" style="color:var(--muted)">${L('No scans yet', 'មិនទាន់មានការស្កេន')}</td></tr>`}
       </tbody></table></div></div>`;
 }
 function printQR() {

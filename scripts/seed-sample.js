@@ -23,6 +23,8 @@ const STAFF = [
   { name: 'Sue Storm', name_kh: 'ស៊ូ ស្តម', position: 'Account Manager', department_id: 5, gender: 'F', join_date: '2024-05-06' },
   { name: 'Johnny Storm', name_kh: 'ចននី ស្តម', position: 'Sales Associate', department_id: 5, gender: 'M', join_date: '2024-06-03' },
   { name: 'Ben Grimm', name_kh: 'បិន គ្រីម', position: 'Warehouse Supervisor', department_id: 6, gender: 'M', join_date: '2024-06-03' },
+  { name: 'Dara', name_kh: 'មេថ្នាំ', position: 'Street Pharmacist', department_id: 5, gender: 'M', join_date: '2025-06-03' },
+
 ].map((p, i) => ({
   ...common, ...p,
   email: p.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@example.com',
