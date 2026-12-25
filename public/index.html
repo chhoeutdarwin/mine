@@ -301,6 +301,18 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 .check .done{color:var(--ink)}.check .done .ck{background:var(--accent);border-color:var(--accent);color:#fff}
 
 /* accounts */
+.top-right{position:relative}
+.notif{position:absolute;right:0;top:calc(100% + 10px);width:360px;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);z-index:120;overflow:hidden}
+.notif[hidden]{display:none}
+.notif h4{margin:0;padding:14px 16px;font-size:14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.notif .ni{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;color:inherit;font:inherit}
+.notif .ni:last-child{border-bottom:0}.notif .ni:hover{background:var(--soft)}
+.notif .ni b{display:block;font-weight:600;line-height:1.35}.notif .ni small{color:var(--muted);font-size:12.5px}
+.notif .ni .pin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);flex:none}
+.notif .ni .pin.w{background:var(--warn-soft);color:var(--warn-ink)}.notif .ni .pin.d{background:var(--danger-soft);color:var(--danger-ink)}
+.notif .none{padding:26px 16px;text-align:center;color:var(--muted)}
+.act-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media (max-width:760px){.act-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .acc-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 .mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .act{display:flex;gap:12px;padding:12px 20px;border-top:1px solid var(--line);align-items:flex-start}
@@ -432,6 +444,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v3M14 21h3M21 21v.01"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
@@ -470,6 +483,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <a href="#team" data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Employees</span></a>
       <a href="#teams" data-go="teams"><svg class="ico"><use href="#i-brief"/></svg><span data-i18n="nTeams">Teams</span></a>
       <a href="#accounts" data-go="accounts"><svg class="ico"><use href="#i-shield"/></svg><span data-i18n="nAcc">Accounts</span></a>
+      <a href="#activity" data-go="activity"><svg class="ico"><use href="#i-list"/></svg><span data-i18n="nAct">Activity</span></a>
       <a href="#qr" data-go="qr"><svg class="ico"><use href="#i-qr"/></svg><span data-i18n="nQr">Office QR</span></a>
       <a href="#profile" data-go="profile"><svg class="ico"><use href="#i-user"/></svg><span data-i18n="nProf">Profile</span></a>
     </nav>
@@ -492,6 +506,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
         <div class="lang" role="group" aria-label="Language"><button data-lang="km" class="">ខ្មែរ</button><button data-lang="en" class="on">EN</button></div>
         <button class="icon-btn" id="themeBtn" aria-label="Theme"><svg class="ico"><use href="#i-moon"/></svg></button>
         <button class="icon-btn bell" id="bellBtn" aria-label="Notifications"><svg class="ico"><use href="#i-bell"/></svg><span class="dot" hidden></span></button>
+        <div class="notif" id="notifPanel" hidden></div>
       </div>
     </header>
 
@@ -652,7 +667,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <div class="tbl-foot"><span id="accCount"></span></div>
     </div>
     <div class="col">
-      <div class="card"><div class="card-h"><h2 data-i18n="recent">Recent sign-in activity</h2></div><div style="margin-top:12px" id="activity"></div></div>
+      <div class="card"><div class="card-h"><h2 data-i18n="recent">Recent sign-in activity</h2></div><div style="padding:6px 20px 16px"><a href="#activity" class="btn ghost" data-go="activity" style="width:100%;justify-content:center" data-i18n="actOpen">Open activity log</a></div></div>
       <div class="card"><div class="card-h"><h2 data-i18n="policy">Password policy</h2></div><div class="policy">
         <div><span data-i18n="pMin">Minimum length</span><b>8</b></div><div><span data-i18n="pMix">Maximum length</span><b>72</b></div><div><span data-i18n="pLock">Lock after</span><b data-i18n="pLockV">5 failed attempts</b></div></div></div>
     </div>
@@ -731,6 +746,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 <section class="view" id="v-attendance"></section>
 <section class="view" id="v-leave"></section>
 <section class="view" id="v-qr"></section>
+<section class="view" id="v-activity"></section>
 <section class="view" id="v-teams"></section>
 
     </div>

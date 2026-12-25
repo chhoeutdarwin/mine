@@ -131,8 +131,9 @@ const today = async () => (await db.query('SELECT CURDATE() AS d'))[0][0].d; // 
 const hm = t => String(t || '').slice(0, 5);
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const dropPhoto = name => name && fs.unlink(path.join(UPLOAD_DIR, path.basename(name))).catch(() => {});
-const logEvent = (userId, action) =>
-  db.query('INSERT INTO login_logs (user_id, action) VALUES (?, ?)', [userId, action]).catch(e => console.error(e.message));
+const logEvent = (userId, action, req) =>
+  db.query('INSERT INTO login_logs (user_id, action, ip, ua) VALUES (?, ?, ?, ?)',
+    [userId, action, req ? String(req.ip || '').slice(0, 45) : null, req ? String(req.get('user-agent') || '').slice(0, 200) : null]).catch(e => console.error(e.message));
 
 // បង្កើតគណនី (ប្រើក្នុង API គណនី និងពេលបង្កើតបុគ្គលិកជាមួយគណនី)។ conn = connection ឬ db
 async function createUser(conn, { username, password, role, employeeId, mustChange = true }) {
@@ -220,7 +221,7 @@ app.post('/api/me/password', wrap(async (req, res) => {
   await checkPassword(password, req.user.username);
   await db.query('UPDATE users SET password_hash = ?, must_change_password = 0, password_changed_at = NOW() WHERE id = ?',
     [await bcrypt.hash(password, 12), req.user.id]);
-  logEvent(req.user.id, 'password_change');
+  logEvent(req.user.id, 'password_change', req);
   await killSessions(req.user.id, req.sessionID);
   res.json({ ok: true });
 }));
@@ -241,7 +242,7 @@ app.post('/api/users', adminOnly, wrap(async (req, res) => {
     if (!e.length) throw httpError(400, 'Employee not found', 'NO_EMPLOYEE');
   }
   const id = await createUser(db, { username, password, role, employeeId: empId });
-  logEvent(id, 'created');
+  logEvent(id, 'created', req);
   res.status(201).json({ ok: true });
 }));
 
@@ -256,7 +257,7 @@ app.post('/api/users/:id/reset-password', adminOnly, wrap(async (req, res) => {
        password_changed_at = NOW() WHERE id = ?`,
     [await bcrypt.hash(req.body.password, 12), id === req.user.id ? 0 : 1, id]);
   if (!r.affectedRows) throw httpError(404, 'Account not found', 'NO_USER');
-  logEvent(id, 'password_change');
+  logEvent(id, 'password_change', req);
   if (id !== req.user.id) await killSessions(id);
   res.json({ ok: true });
 }));
@@ -274,8 +275,8 @@ app.delete('/api/users/:id', adminOnly, wrap(async (req, res) => {
 // សកម្មភាព Login ថ្មីៗ (កាត "Recent sign-in activity")
 app.get('/api/v2/activity', adminOnly, wrap(async (req, res) => {
   const [rows] = await db.query(
-    `SELECT l.id, l.action, l.created_at, u.username
-     FROM login_logs l JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 12`);
+    `SELECT l.id, l.action, l.created_at, l.ip, l.ua, u.username, u.role
+     FROM login_logs l JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 300`);
   res.json(rows);
 }));
 
@@ -673,6 +674,8 @@ async function migrate() {
     guarantor_name: 'VARCHAR(100) NULL', guarantor_relation: 'VARCHAR(40) NULL', guarantor_phone: 'VARCHAR(30) NULL',
     handover_to: 'VARCHAR(100) NULL', contact_phone: 'VARCHAR(30) NULL',
   })) await ensureColumn('leave_requests', name, def);
+  await ensureColumn('login_logs', 'ip', 'VARCHAR(45) NULL');
+  await ensureColumn('login_logs', 'ua', 'VARCHAR(200) NULL');
   await ensureColumn('employees', 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1'); // លុបបែប "ឈប់ធ្វើការ" រក្សាប្រវត្តិ
   await ensureColumn('employees', 'left_date', 'DATE NULL');
   await ensureColumn('users', 'must_change_password', 'BOOLEAN NOT NULL DEFAULT FALSE');
@@ -699,6 +702,12 @@ process.on('unhandledRejection', e => console.error('Unhandled rejection:', e));
 const port = process.env.PORT || 3000;
 migrate()
   .then(() => {
+    // លុប login log ចាស់ជាង LOG_RETENTION_DAYS (លំនាំដើម ៣០ ថ្ងៃ) ពេល start និងរៀងរាល់ ២៤ ម៉ោង
+    const keepDays = Math.max(1, parseInt(process.env.LOG_RETENTION_DAYS, 10) || 30);
+    const purgeLogs = () => db.query('DELETE FROM login_logs WHERE created_at < NOW() - INTERVAL ? DAY', [keepDays])
+      .then(([r]) => r.affectedRows && console.log(`Purged ${r.affectedRows} login log(s) older than ${keepDays} days`))
+      .catch(e => console.error('purge login_logs:', e.message));
+    purgeLogs(); setInterval(purgeLogs, 24 * 3600 * 1000).unref();
     const srv = app.listen(port, () => console.log(`Running at http://localhost:${port}`));
     const stop = () => srv.close(() => db.end().finally(() => process.exit(0)));
     process.on('SIGTERM', stop); process.on('SIGINT', stop);

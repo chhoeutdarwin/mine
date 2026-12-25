@@ -96,7 +96,7 @@ function setTheme(th) {
 }
 
 /* ---------- 4. route ---------- */
-const VIEWS = ['dashboard', 'attendance', 'leave', 'team', 'teams', 'add', 'accounts', 'qr', 'profile'];
+const VIEWS = ['dashboard', 'attendance', 'leave', 'team', 'teams', 'add', 'accounts', 'activity', 'qr', 'profile'];
 const NAVMAP = { add: 'team' };
 function showView(v, keep) {
   if (!VIEWS.includes(v)) v = 'dashboard';
@@ -184,7 +184,6 @@ function renderLeaveList() {
   const n = p.length;
   $('#pendChip').textContent = n;
   const c = $('#nav .count'); c.textContent = n; c.hidden = !n;
-  $('#bellBtn .dot').hidden = !n;
 }
 function fmtDate(d) {
   const di = (d.getDay() + 6) % 7;
@@ -450,15 +449,99 @@ function renderAcc() {
   setDyn('aTotalF', `${noLogin} employee(s) have no login yet`, `${noLogin} នាក់មិនទាន់មានគណនី`);
   setDyn('aAdmF', '', ''); setDyn('aActiveF', 'Signed in at least once in 7 days', 'បានចូលយ៉ាងតិចម្តងក្នុង ៧ ថ្ងៃ');
   setDyn('aLockedF', 'Too many failed attempts', 'ព្យាយាមខុសច្រើនដង');
-  const kind = { login: ['check', '', 'a_in'], failed: ['alert', 'd', 'a_failed'], password_change: ['lock', 'w', 'a_pw'], created: ['plus', '', 'a_new'] };
-  $('#activity').innerHTML = activity.map(a => { const [ic, c, k] = kind[a.action] || kind.login;
-    return `<div class="act"><span class="pin ${c}">${ico(ic)}</span><div><b>${esc(t(k, { u: a.username }))}</b><small>${a.created_at}</small></div></div>`; }).join('')
-    || `<div class="act"><small>—</small></div>`;
 }
 function prepAccountModal() {
   const free = E.filter(e => !users.some(u => u.employee_id === e.num));
   $('#a-emp').innerHTML = '<option value="">—</option>' + free.map(e => `<option value="${e.num}">${esc(nameOf(e))} · ${esc(e.pos[0])}</option>`).join('');
   $('#a-user').value = ''; $('#a-pw').value = randomPw(); $('#a-role').selectedIndex = 0;
+}
+
+
+/* ---------- 15. សកម្មភាព (Activity log) ---------- */
+let actF = 'all', actQ = '', actR = 'all', actN = 25;
+const devOf = ua => { ua = ua || ''; if (!ua) return '—';
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : L('Browser', 'កម្មវិធីរុករក');
+  const o = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+  return o ? `${b} · ${o}` : b; };
+const actDay = a => String(a.created_at).replace('T', ' ').slice(0, 10);
+const actWhen = a => String(a.created_at).replace('T', ' ').slice(0, 19);
+const EV = { login: ['check', 'ok', () => L('Signed in', 'ចូលប្រើ')], failed: ['alert', 'absent', () => L('Failed sign-in', 'ចូលខុស')],
+  password_change: ['lock', 'late', () => L('Password changed', 'ប្តូរពាក្យសម្ងាត់')], created: ['plus', 'plain', () => L('Account created', 'បង្កើតគណនី')] };
+function actRows() {
+  const day = dash ? dash.today : ymd(new Date()), q = actQ.toLowerCase();
+  const from = actR === 'today' ? day : actR === '7d' ? ymd(new Date(Date.now() - 6 * 864e5)) : '';
+  return (activity || []).filter(a => (actF === 'all' || a.action === actF) && (!from || actDay(a) >= from)
+    && (!q || (a.username + ' ' + (a.ip || '')).toLowerCase().includes(q)));
+}
+function fillAct() {
+  if (!$('#actRows')) return;
+  const all = actRows(), rows = all.slice(0, actN);
+  const failCount = {}; (activity || []).forEach(a => { if (a.action === 'failed') failCount[a.username] = (failCount[a.username] || 0) + 1; });
+  $('#actRows').innerHTML = rows.map((a, i) => { const [ic, c, lb] = EV[a.action] || EV.login;
+    const sus = a.action === 'failed' && failCount[a.username] >= 3 ? ` <span class="chip absent" style="height:20px;font-size:11px">${L('Repeated', 'ច្រើនដង')}</span>` : '';
+    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td class="tnum">${esc(actWhen(a))}</td><td><b>${esc(a.username)}</b></td>
+      <td>${a.role === 'admin' ? `<span class="chip role">${t('roleAdm')}</span>` : `<span class="chip plain">${t('roleEmp')}</span>`}</td>
+      <td><span class="chip ${c}">${lb()}</span>${sus}</td><td class="tnum">${esc(a.ip || '—')}</td><td>${esc(devOf(a.ua))}</td></tr>`; }).join('')
+    || `<tr><td colspan="7" class="empty" style="text-align:center;padding:28px">${L('No activity found', 'រកមិនឃើញសកម្មភាព')}</td></tr>`;
+  $('#actCount').textContent = L(`Showing ${rows.length} of ${all.length}`, `បង្ហាញ ${rows.length} ក្នុងចំណោម ${all.length}`);
+  $('#actMore').style.display = all.length > rows.length ? '' : 'none';
+}
+function renderActivity() {
+  const v = $('#v-activity'); if (!v) return;
+  const day = dash ? dash.today : ymd(new Date()), list = activity || [];
+  const today = list.filter(a => actDay(a) === day);
+  const stat = (ic, cls, lb, n, ft) => `<div class="card stat"><div class="top"><span class="ic ${cls}">${ico(ic, 'ico')}</span><span>${lb}</span></div><div class="num"><b class="tnum">${n}</b></div><div class="foot">${ft}</div></div>`;
+  const users24 = new Set(list.filter(a => a.action === 'login' && Date.now() - new Date(String(a.created_at).replace(' ', 'T')) < 864e5).map(a => a.username)).size;
+  v.innerHTML = `<div class="page-head"><div><h2>${t('t_activity')}</h2><p>${t('s_activity')}</p></div>
+      <div class="actions"><button class="btn ghost" data-x="actcsv">${ico('dl')}<span>${L('Export CSV', 'ទាញយក CSV')}</span></button></div></div>
+    <div class="act-stats">
+      ${stat('check', '', L('Sign-ins today', 'ចូលប្រើថ្ងៃនេះ'), today.filter(a => a.action === 'login').length, L('Successful', 'ជោគជ័យ'))}
+      ${stat('alert', 'd', L('Failed today', 'ចូលខុសថ្ងៃនេះ'), today.filter(a => a.action === 'failed').length, L('Wrong password attempts', 'ព្យាយាមខុសពាក្យសម្ងាត់'))}
+      ${stat('users', '', L('Active users (24h)', 'អ្នកប្រើសកម្ម (២៤ម៉ោង)'), users24, L('Signed in at least once', 'បានចូលយ៉ាងតិចម្តង'))}
+      ${stat('lock', 'd', L('Locked accounts', 'គណនីជាប់សោ'), users.filter(u => u.status === 'locked').length, L('Need an admin to unlock', 'ត្រូវការ admin ដោះសោ'))}
+    </div>
+    <div class="card"><div class="toolbar">
+      <label class="search">${ico('search')}<input id="actSearch" placeholder="${L('Search username or IP', 'ស្វែងរកឈ្មោះគណនី ឬ IP')}" value="${esc(actQ)}"></label>
+      <div class="seg">${[['all', L('All', 'ទាំងអស់')], ['login', L('Sign-ins', 'ចូលប្រើ')], ['failed', L('Failed', 'ចូលខុស')], ['password_change', L('Password', 'ពាក្យសម្ងាត់')], ['created', L('New', 'ថ្មី')]].map(([k, n]) => `<button class="${actF === k ? 'on' : ''}" data-x="actf" data-id="${k}">${n}</button>`).join('')}</div>
+      <div class="seg">${[['today', L('Today', 'ថ្ងៃនេះ')], ['7d', L('7 days', '៧ថ្ងៃ')], ['all', L('All time', 'ទាំងអស់')]].map(([k, n]) => `<button class="${actR === k ? 'on' : ''}" data-x="actr" data-id="${k}">${n}</button>`).join('')}</div>
+    </div>
+    <div class="tbl-wrap"><table style="min-width:720px"><thead><tr><th>#</th><th>${L('Time', 'ពេលវេលា')}</th><th>${L('User', 'គណនី')}</th><th>${t('lRole')}</th><th>${L('Event', 'ព្រឹត្តិការណ៍')}</th><th>IP</th><th>${L('Device', 'ឧបករណ៍')}</th></tr></thead><tbody id="actRows"></tbody></table></div>
+    <div class="tbl-foot"><span id="actCount"></span><button class="btn ghost sm" id="actMore" data-x="actmore" style="margin-left:auto">${L('Show more', 'បង្ហាញបន្ថែម')}</button></div></div>`;
+  $('#actSearch').oninput = e => { actQ = e.target.value; actN = 25; fillAct(); };
+  fillAct();
+}
+function exportActivity() {
+  saveCsv(`activity-${dash ? dash.today : ymd(new Date())}.csv`, ['Time', 'User', 'Role', 'Event', 'IP', 'Device'],
+    actRows().map(a => [actWhen(a), a.username, a.role || '', (EV[a.action] || EV.login)[2](), a.ip || '', devOf(a.ua)]));
+}
+
+/* ---------- 16. ការជូនដំណឹង (Bell) ---------- */
+const notifSeen = new Set(); let notifInit = false;
+function notifItems() {
+  const it = [];
+  const rv = (reviewRows || []).filter(r => r.approval_status === 'pending');
+  rv.forEach(r => it.push({ id: 'rv' + r.id, ic: 'cam', c: 'w', go: 'qr',
+    t: r.flagged_no_qr ? L(`${r.name} checked in with a selfie (QR not working)`, `${r.name} ចុះវត្តមានដោយ selfie (QR មិនដើរ)`) : L(`${r.name} needs attendance review`, `${r.name} ត្រូវការពិនិត្យវត្តមាន`),
+    s: `${String(r.work_date).slice(0, 10)} ${String(r.check_in || '').slice(0, 5)} · ${L('Tap to review', 'ចុចដើម្បីពិនិត្យ')}` }));
+  const pl = leaves.filter(l => l.status === 'Pending').length;
+  if (pl) it.push({ id: 'lv', ic: 'cal', c: '', go: 'leave', t: L(`${pl} leave request(s) waiting`, `មានសំណើច្បាប់ ${pl} រង់ចាំ`), s: L('Tap to review', 'ចុចដើម្បីពិនិត្យ') });
+  const lk = users.filter(u => u.status === 'locked').length;
+  if (lk) it.push({ id: 'lk', ic: 'lock', c: 'd', go: 'accounts', t: L(`${lk} account(s) locked`, `គណនី ${lk} ជាប់សោ`), s: L('Too many failed attempts', 'ព្យាយាមខុសច្រើនដង') });
+  const day = dash ? dash.today : ymd(new Date());
+  const fl = (activity || []).filter(a => a.action === 'failed' && actDay(a) === day).length;
+  if (fl >= 3) it.push({ id: 'fl' + fl, ic: 'alert', c: 'd', go: 'activity', t: L(`${fl} failed sign-ins today`, `ចូលខុស ${fl} ដងថ្ងៃនេះ`), s: L('Open activity log', 'បើកកំណត់ត្រាសកម្មភាព') });
+  return it;
+}
+function renderNotif() {
+  const items = notifItems();
+  $('#bellBtn .dot').hidden = !items.length;
+  const fresh = items.filter(x => !notifSeen.has(x.id)); items.forEach(x => notifSeen.add(x.id));
+  if (notifInit) fresh.filter(x => x.id.startsWith('rv')).forEach(x => toast('', x.t));
+  notifInit = true;
+  const p = $('#notifPanel');
+  p.innerHTML = `<h4><span>${L('Notifications', 'ការជូនដំណឹង')}</span><span style="color:var(--muted);font-weight:500">${items.length}</span></h4>`
+    + (items.map(x => `<button class="ni" data-ng="${x.go}"><span class="pin ${x.c}">${ico(x.ic)}</span><span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span></button>`).join('')
+      || `<div class="none">${L('You are all caught up', 'គ្មានការជូនដំណឹងថ្មី')}</div>`);
 }
 
 /* ---------- 14. QR ការិយាល័យ ---------- */
@@ -610,6 +693,10 @@ const actions = {
   approve: id => run(() => api(`/api/leaves/${id}/approve`, 'POST')),
   reject: id => run(() => api(`/api/leaves/${id}/reject`, 'POST')),
   lvdel: async id => { if (await ask(t('lvDelT'), t('lvDelTxt'), t('delOk'))) run(() => api('/api/leaves/' + id, 'DELETE')); },
+  actf: f => { actF = f; actN = 25; renderActivity(); },
+  actr: f => { actR = f; actN = 25; renderActivity(); },
+  actmore: () => { actN += 25; fillAct(); },
+  actcsv: () => exportActivity(),
   lvfilter: f => { leaveFilter = f; withForms(drawLeave); },
   leave: () => {
     const a = $('#lv-a').value, b = $('#lv-b').value;
@@ -675,7 +762,9 @@ $('#menuBtn').onclick = () => document.body.classList.toggle('nav-open');
 $('#navScrim').onclick = () => document.body.classList.remove('nav-open');
 $$('[data-lang]').forEach(b => { b.onclick = () => { lang = b.dataset.lang; store.set('st_lang', lang); applyLang(); }; });
 $('#themeBtn').onclick = () => { const n = setTheme() ? 'light' : 'dark'; setTheme(n); store.set('st_theme', n); };
-$('#bellBtn').onclick = () => { const n = leaves.filter(l => l.status === 'Pending').length; if (n) { leaveFilter = 'Pending'; withForms(drawLeave); go('leave'); } else toast('noNotif'); };
+$('#bellBtn').onclick = e => { e.stopPropagation(); const p = $('#notifPanel'); p.hidden = !p.hidden; };
+$('#notifPanel').onclick = e => { const b = e.target.closest('[data-ng]'); if (!b) return; $('#notifPanel').hidden = true; if (b.dataset.ng === 'leave') leaveFilter = 'Pending'; if (b.dataset.ng === 'leave') withForms(drawLeave); go(b.dataset.ng); };
+document.addEventListener('click', e => { if (!e.target.closest('#notifPanel, #bellBtn')) $('#notifPanel').hidden = true; });
 $('#logoutBtn').onclick = () => api('/api/logout', 'POST').then(() => location.replace('/login.html')).catch(fail);
 $('#btnExportDay').onclick = exportDay;
 $('#btnManual').onclick = () => go('attendance');
@@ -760,7 +849,7 @@ function withForms(fn) {
 function renderAll() {
   withForms(() => {
     fillDepts(); renderDash(); renderCal(); renderTeam(); renderTeams(); renderAdd(); renderAcc(); renderProfile();
-    drawAttendance(); drawLeave(); drawQR();
+    drawAttendance(); drawLeave(); drawQR(); renderActivity(); renderNotif();
   });
   showView((location.hash || '#dashboard').slice(1), true);
 }
@@ -777,15 +866,15 @@ async function load(force) {
   if (stopped) return;
   if (!force && document.activeElement?.matches?.('input, select, textarea')) return; // កុំរំខានពេលកំពុងវាយ
   const heavy = force || !summary || Date.now() - heavyAt > 60000; // ទិន្នន័យធ្ងន់ (QR, រូបថត...) ទាញរៀងរាល់ ១ នាទី ឬពេលមានសកម្មភាព
-  const [d, lv] = await Promise.all([api('/api/dashboard'), api('/api/leaves')]);
+  const [d, lv, rv] = await Promise.all([api('/api/dashboard'), api('/api/leaves'), api('/api/attendance/review')]);
   let h = null;
-  if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity', '/api/scan-logs', '/api/attendance/review'].map(u => api(u)));
+  if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity', '/api/scan-logs'].map(u => api(u)));
   const dd = attDate && attDate !== d.today ? await api('/api/attendance/day?date=' + attDate) : null;
-  const light = JSON.stringify([d, lv, dd]), hv = h ? JSON.stringify(h) : '';
+  const light = JSON.stringify([d, lv, dd, rv]), hv = h ? JSON.stringify(h) : '';
   if (!force && light === lastLight && (!h || hv === lastHeavy)) return;
   lastLight = light; if (h) { lastHeavy = hv; heavyAt = Date.now(); }
-  dash = d; leaves = lv; dayData = dd || { date: d.today, rows: d.rows, dayOff: d.dayOff };
-  if (h) { [empList, former, users, office, , summary, cal, activity, scanLogs, reviewRows] = h; photoCss(h[4]); }
+  dash = d; leaves = lv; reviewRows = rv; dayData = dd || { date: d.today, rows: d.rows, dayOff: d.dayOff };
+  if (h) { [empList, former, users, office, , summary, cal, activity, scanLogs] = h; photoCss(h[4]); }
   const today = new Map(dash.rows.map(r => [r.id, r]));
   RAW.clear();
   E.splice(0, E.length, ...empList.map(x => {

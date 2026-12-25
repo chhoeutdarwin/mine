@@ -38,6 +38,7 @@ CREATE TABLE leave_requests (
   FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE);
 CREATE TABLE login_logs (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
   action ENUM('login','failed','password_change','created') NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  ip VARCHAR(45) NULL, ua VARCHAR(200) NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE);
 CREATE TABLE leave_balances (
   employee_id INT NOT NULL, year SMALLINT NOT NULL, leave_type VARCHAR(30) NOT NULL, total_days DECIMAL(4,1) NOT NULL,

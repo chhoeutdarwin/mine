@@ -43,7 +43,7 @@ module.exports = (app, db) => {
         if (!ok && res.statusCode !== 401) return;
         const sql = ok ? "UPDATE users SET failed_attempts=0, last_login_at=NOW() WHERE id=?"
           : "UPDATE users SET failed_attempts=LEAST(failed_attempts+1,100), status=IF(failed_attempts>=5,'locked',status) WHERE id=?";
-        Promise.all([db.query(sql, [u.id]), db.query('INSERT INTO login_logs (user_id, action) VALUES (?,?)', [u.id, ok ? 'login' : 'failed'])])
+        Promise.all([db.query(sql, [u.id]), db.query('INSERT INTO login_logs (user_id, action, ip, ua) VALUES (?,?,?,?)', [u.id, ok ? 'login' : 'failed', String(req.ip || '').slice(0, 45), String(req.get('user-agent') || '').slice(0, 200)])])
           .catch(e => console.error(e.message));
       });
       next();
