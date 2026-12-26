@@ -20,11 +20,11 @@ function parseLateAfter(v) {
   return HMS.test(s) ? (s.length === 5 ? s + ':00' : s) : '08:15:00';
 }
 
-// WORK_DAYS ក្នុង .env: "1,2,3,4,5" (0 = អាទិត្យ, 6 = សៅរ៍)។ ខុសទម្រង់ => ច័ន្ទ-សុក្រ
+// WORK_DAYS ក្នុង .env: "1,2,3,4,5" (0 = អាទិត្យ, 6 = សៅរ៍)។ ខុសទម្រង់ => ច័ន្ទ-សៅរ៍
 function parseWorkDays(v) {
-  const list = String(v ?? '1,2,3,4,5').split(',').map(s => s.trim()).filter(Boolean).map(Number);
+  const list = String(v ?? '1,2,3,4,5,6').split(',').map(s => s.trim()).filter(Boolean).map(Number);
   const ok = list.length > 0 && list.every(n => Number.isInteger(n) && n >= 0 && n <= 6);
-  return new Set(ok ? list : [1, 2, 3, 4, 5]);
+  return new Set(ok ? list : [1, 2, 3, 4, 5, 6]);
 }
 
 const validDate = s => typeof s === 'string' && DATE.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
@@ -36,7 +36,7 @@ const lastDayOfMonth = m => { // "2026-12" => "2026-12-31"
   return m + '-' + String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0');
 };
 
-function createRules({ lateAfter = '08:15:00', workDays = new Set([1, 2, 3, 4, 5]) } = {}) {
+function createRules({ lateAfter = '08:15:00', workDays = new Set([1, 2, 3, 4, 5, 6]) } = {}) {
   // ពេលអនុគ្រោះ = LATE_AFTER ដកម៉ោង 08:00 (លំនាំដើម ១៥ នាទី)
   const grace = Math.max(0, toSec(lateAfter) - 8 * 3600);
 

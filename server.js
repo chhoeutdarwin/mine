@@ -105,12 +105,14 @@ const requireRole = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : res.status(403).json({ error: 'Forbidden' });
 
 const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'];
+const LEAVE_ANNUAL_DAYS = Number(process.env.LEAVE_ANNUAL_DAYS) || 18; // ច្បាប់ប្រចាំឆ្នាំ (ថ្ងៃធ្វើការ) បើមិនមានក្នុង leave_balances
+const LEAVE_BACKDATE_DAYS = Number(process.env.LEAVE_BACKDATE_DAYS) || 7; // ច្បាប់ឈឺ អាចសុំថយក្រោយបានប៉ុន្មានថ្ងៃ
 const GUARANTOR_FROM_DAYS = 3; // ច្បាប់លើសពីចំនួនថ្ងៃនេះ ត្រូវមានអ្នកធានា (ឈ្មោះ + លេខទូរស័ព្ទ)
 
 // LATE_AFTER ក្នុង .env (ឧ. 08:15)។ 08:15:00 => ទាន់ពេល, 08:15:01 => យឺត (សម្រាប់កាលវិភាគ 08:00-17:00)
 // កាលវិភាគផ្សេងៗ: ពេលអនុគ្រោះដូចគ្នា (09:00-18:00 => 09:15:00), "Shift" => មិនដែលយឺត
 const LATE_AFTER = R.parseLateAfter(process.env.LATE_AFTER);
-const WORK_DAYS = R.parseWorkDays(process.env.WORK_DAYS); // លំនាំដើម ច័ន្ទ-សុក្រ
+const WORK_DAYS = R.parseWorkDays(process.env.WORK_DAYS); // លំនាំដើម ច័ន្ទ-សៅរ៍
 const rules = R.createRules({ lateAfter: LATE_AFTER, workDays: WORK_DAYS });
 console.log('Late after ' + LATE_AFTER + ' (08:00 shift) · working days: ' + [...WORK_DAYS].sort().join(','));
 
@@ -540,6 +542,27 @@ app.get('/api/scan-logs', adminOnly, wrap(async (req, res) => {
      FROM scan_logs l LEFT JOIN employees e ON e.id = l.employee_id ORDER BY l.id DESC LIMIT 50`);
   res.json(rows);
 }));
+const dropSelfie = name => /^\d+-\d+-[a-f0-9]{8}\.jpg$/.test(name || '') && fs.unlink(path.join(SELFIE_DIR, name)).catch(() => {});
+// លុបចេញពីបញ្ជី "Needs review" (លុបកំណត់ត្រាវត្តមាននោះ)។ អនុញ្ញាតតែជួរដែល pending/rejected/គ្មាន QR
+app.delete('/api/attendance/:id/review', adminOnly, wrap(async (req, res) => {
+  const [r] = await db.query("DELETE FROM attendance WHERE id = ? AND (approval_status <> 'approved' OR flagged_no_qr = 1)", [Number(req.params.id)]);
+  if (!r.affectedRows) throw httpError(404, 'Record not found', 'NOT_FOUND');
+  res.json({ ok: true });
+}));
+// លុបកំណត់ត្រាស្កេនមួយ (ឬទាំងអស់) រួមទាំងរូប selfie
+app.delete('/api/scan-logs/:id', adminOnly, wrap(async (req, res) => {
+  const [[l]] = await db.query('SELECT selfie FROM scan_logs WHERE id = ?', [Number(req.params.id)]);
+  if (!l) throw httpError(404, 'Not found', 'NOT_FOUND');
+  await db.query('DELETE FROM scan_logs WHERE id = ?', [Number(req.params.id)]);
+  dropSelfie(l.selfie);
+  res.json({ ok: true });
+}));
+app.delete('/api/scan-logs', adminOnly, wrap(async (req, res) => {
+  const [rows] = await db.query('SELECT selfie FROM scan_logs WHERE selfie IS NOT NULL');
+  await db.query('DELETE FROM scan_logs');
+  rows.forEach(r => dropSelfie(r.selfie));
+  res.json({ ok: true });
+}));
 app.get('/api/selfies/:name', adminOnly, wrap(async (req, res) => {
   const name = path.basename(String(req.params.name));
   if (!/^\d+-\d+-[a-f0-9]{8}\.jpg$/.test(name)) throw httpError(404, 'Not found', 'NOT_FOUND');
@@ -554,11 +577,33 @@ app.post('/api/office/qr/regenerate', adminOnly, wrap(async (req, res) => {
 }));
 
 // ===== Leaves =====
+// ចំនួនថ្ងៃធ្វើការពិតប្រាកដ (មិនរាប់សៅរ៍-អាទិត្យ និងថ្ងៃបុណ្យ)
+async function leaveDays(start, end, half) {
+  const hol = await ctx.holidayMap(start, end);
+  let n = 0;
+  for (let d = start; d <= end; d = R.addDays(d, 1)) if (!rules.dayOffReason(d, hol)) n++;
+  return half && start === end && n === 1 ? 0.5 : n;
+}
+async function annualBalance(empId, year) {
+  const [[b]] = await db.query('SELECT total_days FROM leave_balances WHERE employee_id = ? AND year = ? AND leave_type = ?', [empId, year, 'Annual']);
+  const total = b ? Number(b.total_days) : LEAVE_ANNUAL_DAYS;
+  const [[u]] = await db.query(
+    `SELECT COALESCE(SUM(COALESCE(days, DATEDIFF(end_date, start_date) + 1)), 0) AS used,
+            COALESCE(SUM(CASE WHEN status = 'Approved' THEN COALESCE(days, DATEDIFF(end_date, start_date) + 1) END), 0) AS approved
+     FROM leave_requests WHERE employee_id = ? AND leave_type = 'Annual' AND status <> 'Rejected' AND YEAR(start_date) = ?`, [empId, year]);
+  return { year, total, used: Number(u.used), approved: Number(u.approved), pending: Number(u.used) - Number(u.approved), remaining: Math.max(0, total - Number(u.used)) };
+}
+app.get('/api/leave-balance', wrap(async (req, res) => {
+  const empId = isAdmin(req) ? Number(req.query.employee_id) : req.user.employeeId;
+  if (!empId) throw httpError(400, 'Employee required', 'MISSING');
+  res.json(await annualBalance(empId, Number((await today()).slice(0, 4))));
+}));
 app.get('/api/leaves', wrap(async (req, res) => {
   const admin = isAdmin(req);
   const [rows] = await db.query(
     `SELECT l.id, l.employee_id, e.name, l.leave_type, l.start_date, l.end_date, l.reason, l.status,
-            l.guarantor_name, l.guarantor_relation, l.guarantor_phone, l.handover_to, l.contact_phone
+            l.guarantor_name, l.guarantor_relation, l.guarantor_phone, l.handover_to, l.contact_phone,
+            COALESCE(l.days, DATEDIFF(l.end_date, l.start_date) + 1) AS days, l.half_day
      FROM leave_requests l JOIN employees e ON e.id=l.employee_id
      ${admin ? '' : 'WHERE l.employee_id = ?'} ORDER BY l.id DESC`,
     admin ? [] : [req.user.employeeId]);
@@ -586,15 +631,26 @@ app.post('/api/leaves', wrap(async (req, res) => {
   const tel = v => String(v ?? '').replace(/[^\d+\s-]/g, '').trim().slice(0, 30) || null;
   const rel = ['Family', 'Friend', 'Colleague', 'Supervisor', 'Other'].includes(b.guarantor_relation) ? b.guarantor_relation : null;
   const gName = txt(b.guarantor_name, 100), gPhone = tel(b.guarantor_phone);
-  const days = Math.round((new Date(b.end_date) - new Date(b.start_date)) / 864e5) + 1;
+  const half = ['AM', 'PM'].includes(b.half_day) && b.start_date === b.end_date ? b.half_day : null;
+  const days = await leaveDays(b.start_date, b.end_date, !!half);
+  if (days === 0) throw httpError(400, 'Those dates are a weekend or public holiday — no working days to take off', 'NO_WORKING_DAYS');
+  const todayStr = await today();
+  if (!isAdmin(req)) {
+    const earliest = type === 'Sick' ? R.addDays(todayStr, -LEAVE_BACKDATE_DAYS) : todayStr;
+    if (b.start_date < earliest) throw httpError(400, type === 'Sick' ? `Sick leave can only be requested up to ${LEAVE_BACKDATE_DAYS} days back` : 'Leave cannot start in the past', 'PAST_DATE');
+  }
+  if (type === 'Annual') {
+    const bal = await annualBalance(empId, Number(b.start_date.slice(0, 4)));
+    if (days > bal.remaining) throw httpError(400, `Not enough annual leave: ${bal.remaining} day(s) left this year, you asked for ${days}`, 'NO_BALANCE');
+  }
   if (!isAdmin(req) && days > GUARANTOR_FROM_DAYS && (!gName || !gPhone))
     throw httpError(400, `Leave longer than ${GUARANTOR_FROM_DAYS} days needs a guarantor (name and phone)`, 'GUARANTOR_REQUIRED');
   await db.query(
-    `INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, reason,
+    `INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, half_day, reason,
        guarantor_name, guarantor_relation, guarantor_phone, handover_to, contact_phone)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [empId, type, b.start_date, b.end_date, reason, gName, rel, gPhone, txt(b.handover_to, 100), tel(b.contact_phone)]);
-  res.status(201).json({ ok: true });
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [empId, type, b.start_date, b.end_date, days, half, reason, gName, rel, gPhone, txt(b.handover_to, 100), tel(b.contact_phone)]);
+  res.status(201).json({ ok: true, days });
 }));
 
 // Approve / Reject: Admin ប៉ុណ្ណោះ
@@ -634,6 +690,7 @@ ctx.holidayMap = calendar.holidayMap;
 Object.assign(ctx, require('./src/reports')(app, db, ctx)); // dayRows, monthReport
 require('./src/employees')(app, db, ctx);
 require('./src/photo')(app, db, ctx);
+require('./src/overtime')(app, db, ctx);
 
 // API មិនស្គាល់ និងកំហុសទូទៅ ឆ្លើយជា JSON
 app.use('/api/admin', requireRole('admin')); // API ថ្មីក្រោម /api/admin/* ត្រូវការ admin ជានិច្ច
@@ -674,6 +731,14 @@ async function migrate() {
     guarantor_name: 'VARCHAR(100) NULL', guarantor_relation: 'VARCHAR(40) NULL', guarantor_phone: 'VARCHAR(30) NULL',
     handover_to: 'VARCHAR(100) NULL', contact_phone: 'VARCHAR(30) NULL',
   })) await ensureColumn('leave_requests', name, def);
+  await ensureColumn('leave_requests', 'days', 'DECIMAL(4,1) NULL');
+  await ensureColumn('leave_requests', 'half_day', 'VARCHAR(2) NULL');
+  await db.query(`CREATE TABLE IF NOT EXISTS overtime_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NOT NULL, work_date DATE NOT NULL, hours DECIMAL(4,1) NOT NULL,
+    reason VARCHAR(255), status ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending',
+    decided_by INT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (employee_id, work_date), INDEX (work_date),
+    FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE)`);
   await ensureColumn('login_logs', 'ip', 'VARCHAR(45) NULL');
   await ensureColumn('login_logs', 'ua', 'VARCHAR(200) NULL');
   await ensureColumn('employees', 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1'); // លុបបែប "ឈប់ធ្វើការ" រក្សាប្រវត្តិ

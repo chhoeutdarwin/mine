@@ -2,17 +2,14 @@
 const { validDate } = require('./rules');
 
 // ថ្ងៃបុណ្យកាលបរិច្ឆេទថេរ (ដាក់ម្តងក្នុងមួយឆ្នាំ) — ថ្ងៃបុណ្យផ្លាស់ប្តូរ (វិសាខបូជា ភ្ជុំបិណ្ឌ ...) admin បន្ថែមខ្លួនឯង
-const FIXED = [
-  ['01-01', 'International New Year', 'ទិវាចូលឆ្នាំសកល'],
-  ['01-07', 'Victory over Genocide Day', 'ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍'],
-  ['03-08', "International Women's Day", 'ទិវាអន្តរជាតិនារី'],
+const FIXED = [ // តែបុណ្យធំៗដែលប្រជាជនឈប់ច្រើន។ ភ្ជុំបិណ្ឌ និងអុំទូក ផ្លាស់ប្តូរថ្ងៃរាល់ឆ្នាំ => Admin ថែមដោយដៃក្នុង Calendar
   ['04-14', 'Khmer New Year', 'ពិធីបុណ្យចូលឆ្នាំថ្មី'],
   ['04-15', 'Khmer New Year', 'ពិធីបុណ្យចូលឆ្នាំថ្មី'],
   ['04-16', 'Khmer New Year', 'ពិធីបុណ្យចូលឆ្នាំថ្មី'],
-  ['05-01', 'International Labour Day', 'ទិវាពលកម្មអន្តរជាតិ'],
-  ['10-29', 'Coronation Day', 'ព្រះរាជពិធីគ្រងព្រះបរមរាជសម្បត្តិ'],
-  ['11-09', 'Independence Day', 'ទិវាបុណ្យឯករាជ្យជាតិ'],
 ];
+// ថ្ងៃបុណ្យតូចដែលធ្លាប់ដាក់ស្វ័យប្រវត្តិ => លុបម្តងគត់ (សម្រាប់ database ដែលមានស្រាប់)
+const MINOR = [['01-01', 'International New Year'], ['01-07', 'Victory over Genocide Day'], ['03-08', "International Women's Day"],
+  ['05-01', 'International Labour Day'], ['10-29', 'Coronation Day'], ['11-09', 'Independence Day']];
 
 module.exports = (app, db, { wrap, adminOnly, httpError, today }) => {
   // Map(date => {en, kh}) នៃថ្ងៃបុណ្យក្នុងចន្លោះ from..to
@@ -25,6 +22,9 @@ module.exports = (app, db, { wrap, adminOnly, httpError, today }) => {
   // ដាក់ថ្ងៃបុណ្យថេរសម្រាប់ឆ្នាំនេះ និងឆ្នាំក្រោយ "ម្តងគត់" (សម្គាល់ក្នុង settings ដូច្នេះបើ admin លុប វានឹងមិនត្រលប់មកវិញទេ)
   async function seedHolidays() {
     const year = Number((await today()).slice(0, 4));
+    const [tr] = await db.query('INSERT IGNORE INTO settings (k, v) VALUES (?, ?)', ['holidays_trimmed_v1', '1']);
+    if (tr.affectedRows) for (const [md, en] of MINOR)
+      await db.query("DELETE FROM calendar_events WHERE type = 'holiday' AND title_en = ? AND DATE_FORMAT(event_date, '%m-%d') = ?", [en, md]);
     for (const y of [year, year + 1]) {
       const [r] = await db.query('INSERT IGNORE INTO settings (k, v) VALUES (?, ?)', ['holidays_seeded_' + y, '1']);
       if (!r.affectedRows) continue;

@@ -96,7 +96,7 @@ function setTheme(th) {
 }
 
 /* ---------- 4. route ---------- */
-const VIEWS = ['dashboard', 'attendance', 'leave', 'team', 'teams', 'add', 'accounts', 'activity', 'qr', 'profile'];
+const VIEWS = ['dashboard', 'attendance', 'leave', 'overtime', 'team', 'teams', 'add', 'accounts', 'activity', 'qr', 'profile'];
 const NAVMAP = { add: 'team' };
 function showView(v, keep) {
   if (!VIEWS.includes(v)) v = 'dashboard';
@@ -409,7 +409,7 @@ function drawLeave() {
   const stName = { Pending: t('lvPending'), Approved: t('lvApproved'), Rejected: t('lvRejected') };
   const stCls = { Pending: 'late', Approved: 'ok', Rejected: 'absent' };
   const today = dash ? dash.today : ymd(new Date());
-  const row = (l, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td>${esc(l.reason || '')}${l.guarantor_name ? `<br><small style="color:var(--muted)">🤝 ${esc(l.guarantor_name)}${l.guarantor_phone ? ' · ' + esc(l.guarantor_phone) : ''}${l.handover_to ? ' · ' + esc(l.handover_to) : ''}</small>` : ''}</td>
+  const row = (l, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td class="tnum">${l.days ?? '—'}${l.half_day ? ' ' + l.half_day : ''}</td><td>${esc(l.reason || '')}${l.guarantor_name ? `<br><small style="color:var(--muted)">🤝 ${esc(l.guarantor_name)}${l.guarantor_phone ? ' · ' + esc(l.guarantor_phone) : ''}${l.handover_to ? ' · ' + esc(l.handover_to) : ''}</small>` : ''}</td>
     <td><span class="chip ${stCls[l.status]}">${stName[l.status]}</span></td>
     <td class="r"><span class="row-act">${l.status === 'Pending' ? `<button class="btn sm" data-x="approve" data-id="${l.id}">${t('approve')}</button> <button class="btn ghost sm" data-x="reject" data-id="${l.id}">${t('reject')}</button>` : ''}
       <button class="mini del" data-x="lvdel" data-id="${l.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`;
@@ -418,10 +418,11 @@ function drawLeave() {
       <select class="sel" id="lv-e">${E.map(e => `<option value="${e.num}">${esc(nameOf(e))}</option>`).join('')}</select>
       <select class="sel" id="lv-t">${['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'].map(x => `<option value="${x}">${leaveName(x)}</option>`).join('')}</select>
       <input class="inp" style="width:160px" type="date" id="lv-a" value="${today}"><input class="inp" style="width:160px" type="date" id="lv-b" value="${today}">
+      <select class="sel" id="lv-h" title="${L('Half day (single date only)', 'កន្លះថ្ងៃ (តែមួយថ្ងៃ)')}"><option value="">${L('Full day', 'ពេញថ្ងៃ')}</option><option value="AM">${L('Morning', 'ព្រឹក')}</option><option value="PM">${L('Afternoon', 'រសៀល')}</option></select>
       <input class="inp" style="width:220px;flex:1" id="lv-r" maxlength="200" placeholder="${t('phReason')}"><button class="btn" data-x="leave">${t('lvReq')}</button></div></div>
     <div class="card"><div class="toolbar"><div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${leaveFilter === f ? 'on' : ''}" data-x="lvfilter" data-id="${f}">${f === 'all' ? t('lvAll') : stName[f]}</button>`).join('')}</div></div>
-      <div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thType')}</th><th>${t('thDates')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead>
-      <tbody>${list.map(row).join('') || `<tr><td colspan="7" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>`;
+      <div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thType')}</th><th>${t('thDates')}</th><th>${L('Days', 'ថ្ងៃ')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead>
+      <tbody>${list.map(row).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>`;
 }
 
 /* ---------- 13. គណនី ---------- */
@@ -458,6 +459,7 @@ function prepAccountModal() {
 
 
 /* ---------- 15. សកម្មភាព (Activity log) ---------- */
+let ot = [], otF = 'all', otQ = '';
 let actF = 'all', actQ = '', actR = 'all', actN = 25;
 const devOf = ua => { ua = ua || ''; if (!ua) return '—';
   const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : L('Browser', 'កម្មវិធីរុករក');
@@ -515,6 +517,59 @@ function exportActivity() {
     actRows().map(a => [actWhen(a), a.username, a.role || '', (EV[a.action] || EV.login)[2](), a.ip || '', devOf(a.ua)]));
 }
 
+/* ---------- 17. ថែមម៉ោង (Overtime) ---------- */
+const otEnd = s => { const m = /-(\d\d:\d\d)$/.exec(s || ''); return m ? m[1] : null; };
+const otOk = r => { // បានចេញពិតប្រាកដយឺតគ្រប់ម៉ោងដែលស្នើ (អត់ធ្មត់ ១៥ នាទី)?
+  const end = otEnd(r.work_schedule); if (!end || !r.check_out) return null;
+  const min = x => { const [h, m] = String(x).split(':'); return h * 60 + +m; };
+  return min(r.check_out) + 15 >= min(end) + r.hours * 60; };
+const otStName = { Pending: () => t('lvPending'), Approved: () => t('lvApproved'), Rejected: () => t('lvRejected') };
+const otStCls = { Pending: 'late', Approved: 'ok', Rejected: 'absent' };
+function drawOvertime() {
+  const v = $('#v-overtime'); if (!v) return;
+  const month = (dash ? dash.today : ymd(new Date())).slice(0, 7), q = otQ.toLowerCase();
+  const mine = ot.filter(r => String(r.work_date).slice(0, 7) === month);
+  const appr = mine.filter(r => r.status === 'Approved');
+  const hrs = appr.reduce((s, r) => s + Number(r.hours), 0), wt = appr.reduce((s, r) => s + Number(r.hours) * r.rate, 0);
+  const pend = ot.filter(r => r.status === 'Pending').length;
+  const list = ot.filter(r => (otF === 'all' || r.status === otF) && (!q || r.name.toLowerCase().includes(q)));
+  const stat = (ic, cls, lb, n, ft) => `<div class="card stat"><div class="top"><span class="ic ${cls}">${ico(ic, 'ico')}</span><span>${lb}</span></div><div class="num"><b class="tnum">${n}</b></div><div class="foot">${ft}</div></div>`;
+  const today = dash ? dash.today : ymd(new Date());
+  v.innerHTML = `<div class="page-head"><div><h2>${t('t_overtime')}</h2><p>${t('s_overtime')}</p></div>
+      <div class="actions"><button class="btn ghost" data-x="otcsv">${ico('dl')}<span>${L('Export this month', 'ទាញយកខែនេះ')}</span></button></div></div>
+    <div class="act-stats">
+      ${stat('clock', 'w', L('Waiting approval', 'រង់ចាំអនុម័ត'), pend, L('Requests to review', 'សំណើត្រូវពិនិត្យ'))}
+      ${stat('check', '', L('Approved hours (month)', 'ម៉ោងអនុម័ត (ខែនេះ)'), hrs, L('Real hours', 'ម៉ោងពិត'))}
+      ${stat('users', '', L('Staff with overtime', 'បុគ្គលិកថែមម៉ោង'), new Set(appr.map(r => r.employee_id)).size, L('This month', 'ខែនេះ'))}
+      ${stat('dl', '', L('Pay-weighted hours', 'ម៉ោងគណនាប្រាក់'), wt, L('Weekday ×1.5 · day off/holiday ×2', 'ថ្ងៃធម្មតា ×1.5 · ថ្ងៃឈប់/បុណ្យ ×2'))}
+    </div>
+    <div class="card"><div class="toolbar">
+      <select class="sel" id="ot-e">${E.map(e => `<option value="${e.num}">${esc(nameOf(e))}</option>`).join('')}</select>
+      <input class="inp" style="width:160px" type="date" id="ot-d" value="${today}">
+      <select class="sel" id="ot-h">${[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4].map(x => `<option value="${x}"${x === 2 ? ' selected' : ''}>${x} ${L('h', 'ម៉ោង')}</option>`).join('')}</select>
+      <input class="inp" style="width:220px;flex:1" id="ot-r" maxlength="200" placeholder="${L('Reason / task', 'មូលហេតុ / កិច្ចការ')}"><button class="btn" data-x="otadd">${L('Add overtime', 'បន្ថែមថែមម៉ោង')}</button></div></div>
+    <div class="card"><div class="toolbar">
+      <label class="search">${ico('search')}<input id="otSearch" placeholder="${L('Search employee', 'ស្វែងរកបុគ្គលិក')}" value="${esc(otQ)}"></label>
+      <div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${otF === f ? 'on' : ''}" data-x="otf" data-id="${f}">${f === 'all' ? t('fAll') : otStName[f]()}</button>`).join('')}</div></div>
+      <div class="tbl-wrap"><table style="min-width:860px"><thead><tr><th>#</th><th>${t('thEmp')}</th><th>${L('Date', 'ថ្ងៃ')}</th><th>${L('Shift end → Out', 'ចេញវេន → ចេញពិត')}</th><th>${L('Hours', 'ម៉ោង')}</th><th>${L('Rate', 'អត្រា')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead><tbody id="otRows">
+      ${list.map((r, n) => { const ok = otOk(r);
+        return `<tr><td class="tnum" style="color:var(--muted);width:44px">${n + 1}</td><td><b>${esc(r.name)}</b></td><td class="tnum">${esc(String(r.work_date).slice(0, 10))}</td>
+        <td class="tnum">${esc(otEnd(r.work_schedule) || '—')} → ${esc(hm5(r.check_out))} ${ok === null ? '' : ok ? `<span class="chip ok" style="height:20px;font-size:11px">${L('Verified', 'ត្រូវគ្នា')}</span>` : `<span class="chip late" style="height:20px;font-size:11px">${L('Left earlier', 'ចេញមុន')}</span>`}</td>
+        <td class="tnum">${r.hours}</td><td class="tnum">×${r.rate}</td><td>${esc(r.reason || '')}</td>
+        <td><span class="chip ${otStCls[r.status]}">${otStName[r.status]()}</span></td>
+        <td class="r"><span class="row-act">${r.status === 'Pending' ? `<button class="btn sm" data-x="otok" data-id="${r.id}">${t('approve')}</button> <button class="btn ghost sm" data-x="otno" data-id="${r.id}">${t('reject')}</button>` : ''}<button class="mini del" data-x="otdel" data-id="${r.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`; }).join('')
+        || `<tr><td colspan="9" class="empty" style="text-align:center;padding:28px">${t('noRows')}</td></tr>`}
+      </tbody></table></div></div>`;
+  $('#otSearch').oninput = e => { otQ = e.target.value; drawOvertime(); const i2 = $('#otSearch'); i2.focus(); i2.setSelectionRange(otQ.length, otQ.length); };
+  const c = $('#otCount'); if (c) { c.textContent = pend; c.hidden = !pend; }
+}
+function exportOvertime() {
+  const month = (dash ? dash.today : ymd(new Date())).slice(0, 7), by = new Map();
+  ot.filter(r => r.status === 'Approved' && String(r.work_date).slice(0, 7) === month).forEach(r => {
+    const x = by.get(r.employee_id) || { name: r.name, h: 0, w: 0, d: 0 }; x.h += Number(r.hours); x.w += Number(r.hours) * r.rate; x.d++; by.set(r.employee_id, x); });
+  saveCsv(`overtime-${month}.csv`, ['Name', 'Days', 'Approved hours', 'Pay-weighted hours'], [...by.values()].map(x => [x.name, x.d, x.h, x.w]));
+}
+
 /* ---------- 16. ការជូនដំណឹង (Bell) ---------- */
 const notifSeen = new Set(); let notifInit = false;
 function notifItems() {
@@ -525,6 +580,8 @@ function notifItems() {
     s: `${String(r.work_date).slice(0, 10)} ${String(r.check_in || '').slice(0, 5)} · ${L('Tap to review', 'ចុចដើម្បីពិនិត្យ')}` }));
   const pl = leaves.filter(l => l.status === 'Pending').length;
   if (pl) it.push({ id: 'lv', ic: 'cal', c: '', go: 'leave', t: L(`${pl} leave request(s) waiting`, `មានសំណើច្បាប់ ${pl} រង់ចាំ`), s: L('Tap to review', 'ចុចដើម្បីពិនិត្យ') });
+  const po = ot.filter(r => r.status === 'Pending').length;
+  if (po) it.push({ id: 'ot', ic: 'clock', c: 'w', go: 'overtime', t: L(`${po} overtime request(s) waiting`, `មានសំណើថែមម៉ោង ${po} រង់ចាំ`), s: L('Tap to review', 'ចុចដើម្បីពិនិត្យ') });
   const lk = users.filter(u => u.status === 'locked').length;
   if (lk) it.push({ id: 'lk', ic: 'lock', c: 'd', go: 'accounts', t: L(`${lk} account(s) locked`, `គណនី ${lk} ជាប់សោ`), s: L('Too many failed attempts', 'ព្យាយាមខុសច្រើនដង') });
   const day = dash ? dash.today : ymd(new Date());
@@ -569,20 +626,20 @@ function drawQR() {
     </div>
     <div class="card card-b" style="margin-top:16px"><h3 style="margin:0 0 4px">${L('Needs review', 'ត្រូវពិនិត្យ')}</h3>
       <p class="help" style="margin:0 0 10px">${L('Pending = not on office Wi-Fi. "No QR" = checked in with a selfie. Last 30 days.', 'Pending = មិនបានភ្ជាប់ Wi-Fi ការិយាល័យ។ "គ្មាន QR" = ចុះវត្តមានដោយ selfie។ ៣០ ថ្ងៃចុងក្រោយ។')}</p>
-      <div class="tbl-wrap"><table style="min-width:660px"><thead><tr><th>#</th><th>${L('Date', 'ថ្ងៃ')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Method', 'វិធី')}</th><th>${L('Status', 'ស្ថានភាព')}</th><th>IP</th><th>Selfie</th><th></th></tr></thead><tbody>
+      <div class="tbl-wrap"><table style="min-width:700px"><thead><tr><th>#</th><th>${L('Date', 'ថ្ងៃ')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Method', 'វិធី')}</th><th>${L('Status', 'ស្ថានភាព')}</th><th>IP</th><th>Selfie</th><th></th></tr></thead><tbody>
       ${(reviewRows || []).map((r, i) => `<tr><td class="tnum" style="color:var(--muted)">${i + 1}</td><td>${esc(String(r.work_date).slice(0, 10))}<br><small>${esc(String(r.check_in || '').slice(0, 5))}${r.check_out ? ' – ' + esc(String(r.check_out).slice(0, 5)) : ''}</small></td><td>${esc(r.name)}</td>
         <td>${r.flagged_no_qr ? `<span class="chip">${L('No QR', 'គ្មាន QR')}</span>` : 'QR'}</td>
         <td><span class="chip ${r.approval_status === 'approved' ? 'ok' : ''}">${esc(({ approved: L('Approved', 'បានយល់ព្រម'), pending: 'Pending', rejected: L('Rejected', 'បដិសេធ') })[r.approval_status] || r.approval_status)}</span></td>
         <td>${esc(r.ip || '—')}</td>
         <td>${r.selfie ? `<a target="_blank" rel="noopener" href="/api/selfies/${encodeURIComponent(r.selfie)}">${L('View', 'មើល')}</a>` : '—'}</td>
-        <td>${r.approval_status === 'rejected' ? '' : `<span class="row-act">${r.approval_status !== 'approved' ? `<button class="btn ghost sm" data-x="reviewok" data-id="${r.id}">${L('Approve', 'យល់ព្រម')}</button>` : ''}<button class="btn ghost sm" data-x="reviewno" data-id="${r.id}">${L('Reject', 'បដិសេធ')}</button></span>`}</td></tr>`).join('') || `<tr><td colspan="7" style="color:var(--muted)">${L('Nothing to review', 'គ្មានអ្វីត្រូវពិនិត្យ')}</td></tr>`}
+        <td><span class="row-act">${r.approval_status === 'rejected' ? '' : `${r.approval_status !== 'approved' ? `<button class="btn ghost sm" data-x="reviewok" data-id="${r.id}">${L('Approve', 'យល់ព្រម')}</button>` : ''}<button class="btn ghost sm" data-x="reviewno" data-id="${r.id}">${L('Reject', 'បដិសេធ')}</button>`}<button class="mini del" data-x="reviewdel" data-id="${r.id}" aria-label="${L('Delete', 'លុប')}" title="${L('Delete', 'លុប')}">${ico('trash')}</button></span></td></tr>`).join('') || `<tr><td colspan="7" style="color:var(--muted)">${L('Nothing to review', 'គ្មានអ្វីត្រូវពិនិត្យ')}</td></tr>`}
       </tbody></table></div></div>
-    <div class="card card-b" style="margin-top:16px"><h3 style="margin:0 0 10px">${L('Recent scans', 'ការស្កេនថ្មីៗ')}</h3>
-      <div class="tbl-wrap"><table style="min-width:600px"><thead><tr><th>#</th><th>${L('Time', 'ពេល')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Result', 'លទ្ធផល')}</th><th>${L('Distance', 'ចម្ងាយ')}</th><th>IP</th><th>Selfie</th></tr></thead><tbody>
+    <div class="card card-b" style="margin-top:16px"><div style="display:flex;align-items:center;gap:10px;margin:0 0 10px"><h3 style="margin:0">${L('Recent scans', 'ការស្កេនថ្មីៗ')}</h3>${(scanLogs || []).length ? `<button class="btn ghost sm" data-x="scanclear" style="margin-left:auto">${L('Clear all', 'លុបទាំងអស់')}</button>` : ''}</div>
+      <div class="tbl-wrap"><table style="min-width:640px"><thead><tr><th>#</th><th>${L('Time', 'ពេល')}</th><th>${L('Employee', 'បុគ្គលិក')}</th><th>${L('Result', 'លទ្ធផល')}</th><th>${L('Distance', 'ចម្ងាយ')}</th><th>IP</th><th>Selfie</th><th></th></tr></thead><tbody>
       ${(scanLogs || []).map((r, i) => `<tr><td class="tnum" style="color:var(--muted)">${i + 1}</td><td>${esc(String(r.created_at).replace('T', ' ').slice(0, 16))}</td><td>${esc(r.name || '—')} · ${r.action === 'out' ? L('out', 'ចេញ') : L('in', 'ចូល')}</td>
         <td>${r.result === 'ok' ? `<span class="chip ok">OK</span>` : `<span class="chip">${esc(({ too_far: L('Too far', 'ឆ្ងាយពេក'), pending: 'Pending', fallback_limit: L('Limit reached', 'លើសកំណត់'), weak_gps: L('Weak GPS', 'GPS ខ្សោយ') })[r.result] || r.result)}</span>`}</td>
         <td>${r.distance == null ? '—' : r.distance + ' m'}</td><td>${esc(r.ip || '—')}</td>
-        <td>${r.selfie ? `<a target="_blank" rel="noopener" href="/api/selfies/${encodeURIComponent(r.selfie)}">${L('View', 'មើល')}</a>` : '—'}</td></tr>`).join('') || `<tr><td colspan="7" style="color:var(--muted)">${L('No scans yet', 'មិនទាន់មានការស្កេន')}</td></tr>`}
+        <td>${r.selfie ? `<a target="_blank" rel="noopener" href="/api/selfies/${encodeURIComponent(r.selfie)}">${L('View', 'មើល')}</a>` : '—'}</td><td class="r"><span class="row-act"><button class="mini del" data-x="scandel" data-id="${r.id}" aria-label="${L('Delete', 'លុប')}" title="${L('Delete', 'លុប')}">${ico('trash')}</button></span></td></tr>`).join('') || `<tr><td colspan="8" style="color:var(--muted)">${L('No scans yet', 'មិនទាន់មានការស្កេន')}</td></tr>`}
       </tbody></table></div></div>`;
 }
 function printQR() {
@@ -697,11 +754,21 @@ const actions = {
   actr: f => { actR = f; actN = 25; renderActivity(); },
   actmore: () => { actN += 25; fillAct(); },
   actcsv: () => exportActivity(),
+  otf: f => { otF = f; drawOvertime(); },
+  otok: id => run(() => api(`/api/overtime/${id}/approve`, 'POST')),
+  otno: id => run(() => api(`/api/overtime/${id}/reject`, 'POST')),
+  otdel: async id => { if (await ask(t('lvDelT'), t('lvDelTxt'), t('delOk'))) run(() => api('/api/overtime/' + id, 'DELETE')); },
+  otcsv: () => exportOvertime(),
+  otadd: () => {
+    const d = $('#ot-d').value, r = $('#ot-r').value.trim();
+    if (!$('#ot-e').value || !d || !r) return toast('', L('Fill employee, date and reason', 'សូមបំពេញបុគ្គលិក ថ្ងៃ និងមូលហេតុ'), true);
+    run(() => api('/api/overtime', 'POST', { employee_id: $('#ot-e').value, work_date: d, hours: $('#ot-h').value, reason: r }));
+  },
   lvfilter: f => { leaveFilter = f; withForms(drawLeave); },
   leave: () => {
     const a = $('#lv-a').value, b = $('#lv-b').value;
     if (!$('#lv-e').value || !a || !b || b < a) return toast('', L('Check the dates', 'សូមពិនិត្យកាលបរិច្ឆេទ'), true);
-    run(async () => { await api('/api/leaves', 'POST', { employee_id: $('#lv-e').value, leave_type: $('#lv-t').value, start_date: a, end_date: b, reason: $('#lv-r').value }); $('#lv-r').value = ''; });
+    run(async () => { await api('/api/leaves', 'POST', { employee_id: $('#lv-e').value, leave_type: $('#lv-t').value, start_date: a, end_date: b, reason: $('#lv-r').value, half_day: $('#lv-h') ? $('#lv-h').value : '' }); $('#lv-r').value = ''; });
   },
   view: id => showDetail(Number(id)),
   edit: id => { const x = RAW.get(code(id)); if (x) { closeM(); startEdit(x); } },
@@ -733,6 +800,9 @@ const actions = {
     if (!title) { $('#ce-title').focus(); toast('', L('Please enter a title.', 'សូមបញ្ចូលចំណងជើង។'), true); return; }
     run(async () => { await api('/api/calendar', 'POST', { date: ymd(sel), type: $('#ce-type').value, title, time: $('#ce-time').value }); $('#ce-title').value = ''; $('#ce-time').value = ''; });
   },
+  reviewdel: async id => { if (await ask(L('Delete this record?', 'លុបកំណត់ត្រានេះ?'), L('The attendance record for that day is removed permanently.', 'កំណត់ត្រាវត្តមានថ្ងៃនោះនឹងត្រូវលុបជាអចិន្ត្រៃយ៍។'), L('Delete', 'លុប'))) run(() => api('/api/attendance/' + id + '/review', 'DELETE')); },
+  scandel: async id => { if (await ask(L('Delete this scan?', 'លុបការស្កេននេះ?'), L('The scan record and its selfie photo are removed.', 'កំណត់ត្រាស្កេន និងរូប selfie នឹងត្រូវលុប។'), L('Delete', 'លុប'))) run(() => api('/api/scan-logs/' + id, 'DELETE')); },
+  scanclear: async () => { if (await ask(L('Clear all scans?', 'លុបការស្កេនទាំងអស់?'), L('All scan records and selfie photos are removed. Attendance is not affected.', 'កំណត់ត្រាស្កេន និងរូប selfie ទាំងអស់នឹងត្រូវលុប។ វត្តមានមិនប៉ះពាល់ទេ។'), L('Clear all', 'លុបទាំងអស់'))) run(() => api('/api/scan-logs', 'DELETE')); },
   reviewok: id => run(() => api('/api/attendance/' + id + '/review', 'POST', { decision: 'approved' })),
   reviewno: async id => { if (await ask(L('Reject check-in', 'បដិសេធការចុះវត្តមាន'), L('It will be treated as absent.', 'វានឹងត្រូវចាត់ទុកជាអវត្តមាន។'), L('Reject', 'បដិសេធ'))) run(() => api('/api/attendance/' + id + '/review', 'POST', { decision: 'rejected' })); },
   delev: id => run(() => api('/api/calendar/' + id, 'DELETE')),
@@ -849,7 +919,7 @@ function withForms(fn) {
 function renderAll() {
   withForms(() => {
     fillDepts(); renderDash(); renderCal(); renderTeam(); renderTeams(); renderAdd(); renderAcc(); renderProfile();
-    drawAttendance(); drawLeave(); drawQR(); renderActivity(); renderNotif();
+    drawAttendance(); drawLeave(); drawQR(); renderActivity(); drawOvertime(); renderNotif();
   });
   showView((location.hash || '#dashboard').slice(1), true);
 }
@@ -866,14 +936,14 @@ async function load(force) {
   if (stopped) return;
   if (!force && document.activeElement?.matches?.('input, select, textarea')) return; // កុំរំខានពេលកំពុងវាយ
   const heavy = force || !summary || Date.now() - heavyAt > 60000; // ទិន្នន័យធ្ងន់ (QR, រូបថត...) ទាញរៀងរាល់ ១ នាទី ឬពេលមានសកម្មភាព
-  const [d, lv, rv] = await Promise.all([api('/api/dashboard'), api('/api/leaves'), api('/api/attendance/review')]);
+  const [d, lv, rv, otl] = await Promise.all([api('/api/dashboard'), api('/api/leaves'), api('/api/attendance/review'), api('/api/overtime')]);
   let h = null;
   if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity', '/api/scan-logs'].map(u => api(u)));
   const dd = attDate && attDate !== d.today ? await api('/api/attendance/day?date=' + attDate) : null;
-  const light = JSON.stringify([d, lv, dd, rv]), hv = h ? JSON.stringify(h) : '';
+  const light = JSON.stringify([d, lv, dd, rv, otl]), hv = h ? JSON.stringify(h) : '';
   if (!force && light === lastLight && (!h || hv === lastHeavy)) return;
   lastLight = light; if (h) { lastHeavy = hv; heavyAt = Date.now(); }
-  dash = d; leaves = lv; reviewRows = rv; dayData = dd || { date: d.today, rows: d.rows, dayOff: d.dayOff };
+  dash = d; leaves = lv; reviewRows = rv; ot = otl; dayData = dd || { date: d.today, rows: d.rows, dayOff: d.dayOff };
   if (h) { [empList, former, users, office, , summary, cal, activity, scanLogs] = h; photoCss(h[4]); }
   const today = new Map(dash.rows.map(r => [r.id, r]));
   RAW.clear();

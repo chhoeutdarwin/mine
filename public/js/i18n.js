@@ -1,11 +1,11 @@
 "use strict";
 /* ---------------- ទំព័រអត្ថបទ: English / ខ្មែរ (public/js/i18n.js) ---------------- */
 const T={en:{
-brandSub:'Attendance & HR',navMain:'Workspace',nDash:'Dashboard',nAtt:'Attendance',nLeave:'Leave',nTeam:'Team',nAcc:'Accounts',nAct:'Activity',actOpen:'Open activity log',nQr:'Office QR',nProf:'Profile',
+brandSub:'Attendance & HR',navMain:'Workspace',nDash:'Dashboard',nAtt:'Attendance',nLeave:'Leave',nTeam:'Team',nAcc:'Accounts',nAct:'Activity',nOt:'Overtime',actOpen:'Open activity log',nQr:'Office QR',nProf:'Profile',
 pvNote:'<b>Design preview.</b> Sample data only. Attendance, Leave and Office QR are not part of this preview.',meName:'Admin',meRole:'Administrator',
 tLogout:'Log out is disabled in the preview',tNoNotif:'You have no new notifications',tExport:'Export is disabled in the preview',tManual:'Manual check-in is not part of this preview',tNA:'This screen is not part of the preview',
 phSearchAll:'Quick search…',
-t_dashboard:'Dashboard',t_team:'Employees',t_add:'Add employee',t_accounts:'Accounts',t_activity:'Activity log',s_activity:'Who signed in, when and from where',t_profile:'My profile',
+t_dashboard:'Dashboard',t_team:'Employees',t_add:'Add employee',t_accounts:'Accounts',t_overtime:'Overtime',s_overtime:'Extra hours worked after the normal shift',t_activity:'Activity log',s_activity:'Who signed in, when and from where',t_profile:'My profile',
 s_dashboard:'Overview of today',s_team:'Directory and registration',s_add:'New registration',s_accounts:'Sign-in access and roles',s_profile:'Your details and security',
 greetM:'Good morning',greetA:'Good afternoon',greetE:'Good evening',exportRep:'Export report',manualIn:'Manual check-in',
 sPresent:'On time',sPresentF:'',sLate:'Late',sLateU:'after 08:15',sLateF:'',sLeave:'On leave',sLeaveU:'approved',sLeaveF:'',sAbsent:'Not checked in',sAbsentU:'employees',sAbsentF:'',
@@ -37,11 +37,11 @@ ev_meet:'Team meeting',ev_train:'Safety training',ev_payroll:'Payroll cut-off',e
 months:['January','February','March','April','May','June','July','August','September','October','November','December'],dow:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],dowFull:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
 nm:'Showing {n} employees'
 },km:{
-brandSub:'វត្តមាន និង HR',navMain:'កន្លែងធ្វើការ',nDash:'ផ្ទាំងគ្រប់គ្រង',nAtt:'វត្តមាន',nLeave:'ច្បាប់',nTeam:'ក្រុម',nAcc:'គណនី',nAct:'សកម្មភាព',actOpen:'បើកកំណត់ត្រាសកម្មភាព',nQr:'QR ការិយាល័យ',nProf:'ប្រវត្តិរូប',
+brandSub:'វត្តមាន និង HR',navMain:'កន្លែងធ្វើការ',nDash:'ផ្ទាំងគ្រប់គ្រង',nAtt:'វត្តមាន',nLeave:'ច្បាប់',nTeam:'ក្រុម',nAcc:'គណនី',nAct:'សកម្មភាព',nOt:'ថែមម៉ោង',actOpen:'បើកកំណត់ត្រាសកម្មភាព',nQr:'QR ការិយាល័យ',nProf:'ប្រវត្តិរូប',
 pvNote:'<b>ការមើលឡើងដំបូងនៃការរចនា។</b> ទិន្នន័យគំរូប៉ុណ្ណោះ។ វត្តមាន ច្បាប់ និង QR ការិយាល័យ មិនរួមបញ្ចូលក្នុងការមើលនេះទេ។',meName:'Admin',meRole:'អ្នកគ្រប់គ្រង',
 tLogout:'ការចាកចេញត្រូវបានបិទក្នុងការមើលឡើងដំបូង',tNoNotif:'អ្នកគ្មានការជូនដំណឹងថ្មីទេ',tExport:'ការទាញយកត្រូវបានបិទក្នុងការមើលឡើងដំបូង',tManual:'ការចុះវត្តមានដោយដៃ មិនរួមបញ្ចូលក្នុងការមើលនេះទេ',tNA:'ទំព័រនេះមិនរួមបញ្ចូលក្នុងការមើលឡើងដំបូងទេ',
 phSearchAll:'ស្វែងរករហ័ស…',
-t_dashboard:'ផ្ទាំងគ្រប់គ្រង',t_team:'បុគ្គលិក',t_add:'បន្ថែមបុគ្គលិក',t_accounts:'គណនី',t_activity:'កំណត់ត្រាសកម្មភាព',s_activity:'អ្នកណាចូលប្រើ ពេលណា និងពីកន្លែងណា',t_profile:'ប្រវត្តិរូបរបស់ខ្ញុំ',
+t_dashboard:'ផ្ទាំងគ្រប់គ្រង',t_team:'បុគ្គលិក',t_add:'បន្ថែមបុគ្គលិក',t_accounts:'គណនី',t_overtime:'ថែមម៉ោង',s_overtime:'ម៉ោងធ្វើការបន្ថែមក្រៅម៉ោងធម្មតា',t_activity:'កំណត់ត្រាសកម្មភាព',s_activity:'អ្នកណាចូលប្រើ ពេលណា និងពីកន្លែងណា',t_profile:'ប្រវត្តិរូបរបស់ខ្ញុំ',
 s_dashboard:'សង្ខេបថ្ងៃនេះ',s_team:'បញ្ជីឈ្មោះ និងការចុះឈ្មោះ',s_add:'ការចុះឈ្មោះថ្មី',s_accounts:'សិទ្ធិចូលប្រើ និងតួនាទី',s_profile:'ព័ត៌មាន និងសុវត្ថិភាពរបស់អ្នក',
 greetM:'អរុណសួស្តី',greetA:'ទិវាសួស្តី',greetE:'សាយណ្ហសួស្តី',exportRep:'ទាញយករបាយការណ៍',manualIn:'ចុះវត្តមានដោយដៃ',
 sPresent:'ទាន់ពេល',sPresentF:'',sLate:'យឺត',sLateU:'ក្រោយម៉ោង ០៨:១៥',sLateF:'',sLeave:'ឈប់សម្រាក',sLeaveU:'បានអនុម័ត',sLeaveF:'',sAbsent:'មិនទាន់ចុះវត្តមាន',sAbsentU:'នាក់',sAbsentF:'',

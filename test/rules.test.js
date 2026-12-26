@@ -14,9 +14,9 @@ test('parseLateAfter', () => {
 });
 
 test('parseWorkDays', () => {
-  assert.deepEqual([...R.parseWorkDays()], [1, 2, 3, 4, 5]);
+  assert.deepEqual([...R.parseWorkDays()], [1, 2, 3, 4, 5, 6]);
   assert.deepEqual([...R.parseWorkDays('1,2,3,4,5,6')], [1, 2, 3, 4, 5, 6]);
-  assert.deepEqual([...R.parseWorkDays('9,x')], [1, 2, 3, 4, 5]);
+  assert.deepEqual([...R.parseWorkDays('9,x')], [1, 2, 3, 4, 5, 6]);
 });
 
 test('late rule: 08:15:00 on time, 08:15:01 late (schedule 08:00-17:00)', () => {
@@ -48,7 +48,7 @@ test('LATE_AFTER 08:30 gives a 30 minute grace for every schedule', () => {
 test('day off: weekend and holidays', () => {
   const hol = new Map([['2026-12-23', 'x']]);
   assert.equal(rules.dayOffReason('2026-12-20', hol), 'weekend'); // Sunday
-  assert.equal(rules.dayOffReason('2026-12-19', hol), 'weekend'); // Saturday
+  assert.equal(rules.dayOffReason('2026-12-19', hol), null);      // Saturday = working day (Mon-Sat)
   assert.equal(rules.dayOffReason('2026-12-21', hol), null);      // Monday
   assert.equal(rules.dayOffReason('2026-12-23', hol), 'holiday'); // Wednesday holiday
 });

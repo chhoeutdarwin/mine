@@ -33,13 +33,19 @@ CREATE TABLE attendance (
 CREATE TABLE leave_requests (
   id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NOT NULL, leave_type VARCHAR(30) NOT NULL DEFAULT 'Annual',
   start_date DATE NOT NULL, end_date DATE NOT NULL, reason VARCHAR(255),
-  guarantor_name VARCHAR(100), guarantor_relation VARCHAR(40), guarantor_phone VARCHAR(30), handover_to VARCHAR(100), contact_phone VARCHAR(30),
+  guarantor_name VARCHAR(100), guarantor_relation VARCHAR(40), guarantor_phone VARCHAR(30), handover_to VARCHAR(100), contact_phone VARCHAR(30), days DECIMAL(4,1) NULL, half_day VARCHAR(2) NULL,
   status ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE);
 CREATE TABLE login_logs (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
   action ENUM('login','failed','password_change','created') NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   ip VARCHAR(45) NULL, ua VARCHAR(200) NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE);
+CREATE TABLE overtime_requests (
+  id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NOT NULL, work_date DATE NOT NULL, hours DECIMAL(4,1) NOT NULL,
+  reason VARCHAR(255), status ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending',
+  decided_by INT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (employee_id, work_date), INDEX (work_date),
+  FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE);
 CREATE TABLE leave_balances (
   employee_id INT NOT NULL, year SMALLINT NOT NULL, leave_type VARCHAR(30) NOT NULL, total_days DECIMAL(4,1) NOT NULL,
   PRIMARY KEY (employee_id, year, leave_type),
