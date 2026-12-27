@@ -107,6 +107,8 @@ const requireRole = (...roles) => (req, res, next) =>
 const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'];
 const LEAVE_ANNUAL_DAYS = Number(process.env.LEAVE_ANNUAL_DAYS) || 18; // ច្បាប់ប្រចាំឆ្នាំ (ថ្ងៃធ្វើការ) បើមិនមានក្នុង leave_balances
 const LEAVE_BACKDATE_DAYS = Number(process.env.LEAVE_BACKDATE_DAYS) || 7; // ច្បាប់ឈឺ អាចសុំថយក្រោយបានប៉ុន្មានថ្ងៃ
+const SICK_CERT_FROM_DAYS = Number(process.env.SICK_CERT_FROM_DAYS) || 2; // ច្បាប់ឈឺលើសពីចំនួនថ្ងៃនេះ ត្រូវមានរូបលិខិតពេទ្យ
+const LEAVE_DOC_DIR = path.join(__dirname, 'uploads', 'leave-docs');
 const GUARANTOR_FROM_DAYS = 3; // ច្បាប់លើសពីចំនួនថ្ងៃនេះ ត្រូវមានអ្នកធានា (ឈ្មោះ + លេខទូរស័ព្ទ)
 
 // LATE_AFTER ក្នុង .env (ឧ. 08:15)។ 08:15:00 => ទាន់ពេល, 08:15:01 => យឺត (សម្រាប់កាលវិភាគ 08:00-17:00)
@@ -206,6 +208,61 @@ app.use('/api', async (req, res, next) => {
     res.status(500).json({ error: 'Server error' });
   }
 });
+
+
+// ===== Audit log: កត់រាល់ការកែប្រែរបស់ Admin (ជោគជ័យ) + ការមើល/ទាញយកប្រាក់ខែ =====
+const AUDIT_MAP = [
+  ['POST', /^\/api\/leaves\/(\d+)\/(approve|reject)$/, m => ['leave.' + m[2], 'Leave #' + m[1]]],
+  ['DELETE', /^\/api\/leaves\/(\d+)$/, m => ['leave.delete', 'Leave #' + m[1]]],
+  ['POST', /^\/api\/leaves$/, () => ['leave.add', '']],
+  ['PUT', /^\/api\/leave-balances$/, () => ['leave.balance', '']],
+  ['POST', /^\/api\/overtime\/(\d+)\/(approve|reject)$/, m => ['overtime.' + m[2], 'OT #' + m[1]]],
+  ['DELETE', /^\/api\/overtime\/(\d+)$/, m => ['overtime.delete', 'OT #' + m[1]]],
+  ['POST', /^\/api\/overtime$/, () => ['overtime.add', '']],
+  ['POST', /^\/api\/attendance\/(\d+)\/(check-in|check-out|absent|clear|review)$/, m => ['attendance.' + m[2], 'Employee #' + m[1]]],
+  ['DELETE', /^\/api\/attendance\/(\d+)\/review$/, m => ['attendance.delete', 'Record #' + m[1]]],
+  ['DELETE', /^\/api\/scan-logs(\/\d+)?$/, m => ['scanlog.delete', m[1] ? 'Scan #' + m[1].slice(1) : 'all']],
+  ['PUT', /^\/api\/office$/, () => ['office.update', '']],
+  ['POST', /^\/api\/office\/qr\/regenerate$/, () => ['office.qr', '']],
+  ['POST', /^\/api\/users$/, () => ['account.create', '']],
+  ['POST', /^\/api\/users\/(\d+)\/reset-password$/, m => ['account.reset', 'User #' + m[1]]],
+  ['DELETE', /^\/api\/users\/(\d+)$/, m => ['account.delete', 'User #' + m[1]]],
+  ['POST', /^\/api\/v2\/users\/(\d+)\/unlock$/, m => ['account.unlock', 'User #' + m[1]]],
+  ['POST', /^\/api\/v2\/employees$/, () => ['employee.create', '']],
+  ['PUT', /^\/api\/v2\/employees\/(\d+)$/, m => ['employee.update', 'Employee #' + m[1]]],
+  ['DELETE', /^\/api\/employees\/(\d+)$/, m => ['employee.remove', 'Employee #' + m[1]]],
+  ['POST', /^\/api\/employees\/(\d+)\/restore$/, m => ['employee.restore', 'Employee #' + m[1]]],
+  ['PUT', /^\/api\/v2\/employees\/(\d+)\/photo$/, m => ['employee.photo', 'Employee #' + m[1]]],
+  ['DELETE', /^\/api\/v2\/employees\/(\d+)\/photo$/, m => ['employee.photo', 'Employee #' + m[1]]],
+  ['POST', /^\/api\/calendar$/, () => ['calendar.add', '']],
+  ['DELETE', /^\/api\/calendar\/(\d+)$/, m => ['calendar.delete', 'Event #' + m[1]]],
+  ['GET', /^\/api\/payroll$/, () => ['payroll.view', '']],
+];
+const SKIP_AUDIT = new Set(['/api/attendance/scan', '/api/logout', '/api/login']);
+app.use('/api', (req, res, next) => {
+  if (!req.user || req.user.role !== 'admin' || SKIP_AUDIT.has(req.path)) return next();
+  if (req.method === 'GET' && req.path !== '/payroll') return next();
+  res.on('finish', () => {
+    if (res.statusCode >= 400) return;
+    const url = req.originalUrl.split('?')[0];
+    let action = null, target = '';
+    for (const [method, re, fn] of AUDIT_MAP) { const m = method === req.method && re.exec(url); if (m) { [action, target] = fn(m); break; } }
+    if (!action) { if (req.method === 'GET') return; action = 'other'; target = req.method + ' ' + url; }
+    let detail = null;
+    if (action === 'payroll.view' && req.query.format === 'csv') action = 'payroll.export';
+    if (action.startsWith('payroll')) detail = String(req.query.month || '');
+    if (req.body && typeof req.body === 'object' && 'base_salary' in req.body) detail = 'salary field included';
+    if (action === 'leave.balance' && req.body) detail = `employee ${Number(req.body.employee_id) || '?'} → ${Number(req.body.total_days)} days`;
+    db.query('INSERT INTO audit_log (user_id, username, action, target, detail, ip) VALUES (?,?,?,?,?,?)',
+      [req.user.id, req.user.username, action, target.slice(0, 120), detail ? detail.slice(0, 255) : null, String(req.ip || '').slice(0, 45)])
+      .catch(e => console.error('audit:', e.message));
+  });
+  next();
+});
+app.get('/api/v2/audit', adminOnly, wrap(async (req, res) => {
+  const [rows] = await db.query('SELECT id, username, action, target, detail, ip, created_at FROM audit_log ORDER BY id DESC LIMIT 300');
+  res.json(rows);
+}));
 
 app.post('/api/logout', (req, res) => {
   req.session.destroy(() => { res.clearCookie('sid'); res.json({ ok: true }); });
@@ -577,6 +634,49 @@ app.post('/api/office/qr/regenerate', adminOnly, wrap(async (req, res) => {
 }));
 
 // ===== Leaves =====
+async function saveLeaveDoc(empId, dataUrl) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) throw httpError(400, 'The medical certificate must be a photo (JPG).', 'BAD_DOC');
+  const buf = Buffer.from(m[1], 'base64');
+  if (buf.length < 2000 || buf.length > 700 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff)
+    throw httpError(400, 'The photo is too large or not a valid JPG. Take it again.', 'BAD_DOC');
+  await fs.mkdir(LEAVE_DOC_DIR, { recursive: true });
+  const name = `${empId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.jpg`;
+  await fs.writeFile(path.join(LEAVE_DOC_DIR, name), buf);
+  return name;
+}
+const dropLeaveDoc = name => /^\d+-\d+-[a-f0-9]{8}\.jpg$/.test(name || '') && fs.unlink(path.join(LEAVE_DOC_DIR, name)).catch(() => {});
+// លិខិតពេទ្យ: Admin ឬម្ចាស់ច្បាប់ប៉ុណ្ណោះ
+app.get('/api/leave-docs/:name', wrap(async (req, res) => {
+  const name = path.basename(String(req.params.name));
+  if (!/^\d+-\d+-[a-f0-9]{8}\.jpg$/.test(name)) throw httpError(404, 'Not found', 'NOT_FOUND');
+  const [[l]] = await db.query('SELECT employee_id FROM leave_requests WHERE doc_path = ?', [name]);
+  if (!l) throw httpError(404, 'Not found', 'NOT_FOUND');
+  if (!isAdmin(req) && l.employee_id !== req.user.employeeId) throw httpError(403, 'Not allowed', 'FORBIDDEN');
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.sendFile(path.join(LEAVE_DOC_DIR, name), err => { if (err && !res.headersSent) res.status(404).end(); });
+}));
+// សមតុល្យច្បាប់ប្រចាំឆ្នាំតាមបុគ្គលិក (Admin)
+app.get('/api/leave-balances', adminOnly, wrap(async (req, res) => {
+  const year = Number(req.query.year) || Number((await today()).slice(0, 4));
+  const [emps] = await db.query('SELECT id, name, name_kh FROM employees WHERE is_active = 1 ORDER BY name');
+  const out = [];
+  for (const e of emps) {
+    const bal = await annualBalance(e.id, year);
+    const [[sk]] = await db.query("SELECT COALESCE(SUM(COALESCE(days, DATEDIFF(end_date, start_date) + 1)),0) AS d FROM leave_requests WHERE employee_id = ? AND leave_type = 'Sick' AND status = 'Approved' AND YEAR(start_date) = ?", [e.id, year]);
+    out.push({ employee_id: e.id, name: e.name, name_kh: e.name_kh, ...bal, sickUsed: Number(sk.d) });
+  }
+  res.json({ year, defaultDays: LEAVE_ANNUAL_DAYS, rows: out });
+}));
+app.put('/api/leave-balances', adminOnly, wrap(async (req, res) => {
+  const empId = Number(req.body.employee_id), year = Number(req.body.year), days = Number(req.body.total_days);
+  if (!empId || !(year >= 2000 && year <= 2100)) throw httpError(400, 'Bad request', 'MISSING');
+  if (!(days >= 0 && days <= 120) || (days * 2) % 1 !== 0) throw httpError(400, 'Enter 0 to 120 days (steps of 0.5)', 'BAD_DAYS');
+  const [[e]] = await db.query('SELECT id FROM employees WHERE id = ?', [empId]);
+  if (!e) throw httpError(404, 'Employee not found', 'NOT_FOUND');
+  await db.query("INSERT INTO leave_balances (employee_id, year, leave_type, total_days) VALUES (?, ?, 'Annual', ?) ON DUPLICATE KEY UPDATE total_days = VALUES(total_days)", [empId, year, days]);
+  res.json({ ok: true });
+}));
 // ចំនួនថ្ងៃធ្វើការពិតប្រាកដ (មិនរាប់សៅរ៍-អាទិត្យ និងថ្ងៃបុណ្យ)
 async function leaveDays(start, end, half) {
   const hol = await ctx.holidayMap(start, end);
@@ -603,7 +703,7 @@ app.get('/api/leaves', wrap(async (req, res) => {
   const [rows] = await db.query(
     `SELECT l.id, l.employee_id, e.name, l.leave_type, l.start_date, l.end_date, l.reason, l.status,
             l.guarantor_name, l.guarantor_relation, l.guarantor_phone, l.handover_to, l.contact_phone,
-            COALESCE(l.days, DATEDIFF(l.end_date, l.start_date) + 1) AS days, l.half_day
+            COALESCE(l.days, DATEDIFF(l.end_date, l.start_date) + 1) AS days, l.half_day, l.doc_path AS doc
      FROM leave_requests l JOIN employees e ON e.id=l.employee_id
      ${admin ? '' : 'WHERE l.employee_id = ?'} ORDER BY l.id DESC`,
     admin ? [] : [req.user.employeeId]);
@@ -639,6 +739,12 @@ app.post('/api/leaves', wrap(async (req, res) => {
     const earliest = type === 'Sick' ? R.addDays(todayStr, -LEAVE_BACKDATE_DAYS) : todayStr;
     if (b.start_date < earliest) throw httpError(400, type === 'Sick' ? `Sick leave can only be requested up to ${LEAVE_BACKDATE_DAYS} days back` : 'Leave cannot start in the past', 'PAST_DATE');
   }
+  let docName = null;
+  if (type === 'Sick') {
+    if (b.doc) docName = await saveLeaveDoc(empId, b.doc);
+    else if (!isAdmin(req) && days > SICK_CERT_FROM_DAYS)
+      throw httpError(400, `Sick leave over ${SICK_CERT_FROM_DAYS} days needs a photo of the medical certificate`, 'DOC_REQUIRED');
+  }
   if (type === 'Annual') {
     const bal = await annualBalance(empId, Number(b.start_date.slice(0, 4)));
     if (days > bal.remaining) throw httpError(400, `Not enough annual leave: ${bal.remaining} day(s) left this year, you asked for ${days}`, 'NO_BALANCE');
@@ -647,9 +753,9 @@ app.post('/api/leaves', wrap(async (req, res) => {
     throw httpError(400, `Leave longer than ${GUARANTOR_FROM_DAYS} days needs a guarantor (name and phone)`, 'GUARANTOR_REQUIRED');
   await db.query(
     `INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, half_day, reason,
-       guarantor_name, guarantor_relation, guarantor_phone, handover_to, contact_phone)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [empId, type, b.start_date, b.end_date, days, half, reason, gName, rel, gPhone, txt(b.handover_to, 100), tel(b.contact_phone)]);
+       guarantor_name, guarantor_relation, guarantor_phone, handover_to, contact_phone, doc_path)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [empId, type, b.start_date, b.end_date, days, half, reason, gName, rel, gPhone, txt(b.handover_to, 100), tel(b.contact_phone), docName]);
   res.status(201).json({ ok: true, days });
 }));
 
@@ -664,13 +770,14 @@ app.post('/api/leaves/:id/:action', adminOnly, wrap(async (req, res) => {
 
 // បោះបង់/លុបសំណើ: បុគ្គលិកលុបបានតែសំណើរបស់ខ្លួនដែលនៅ "Pending"។ Admin លុបបានគ្រប់ស្ថានភាព (ដើម្បីកែកំហុស)
 app.delete('/api/leaves/:id', wrap(async (req, res) => {
-  const [[l]] = await db.query('SELECT employee_id, status FROM leave_requests WHERE id = ?', [req.params.id]);
+  const [[l]] = await db.query('SELECT employee_id, status, doc_path FROM leave_requests WHERE id = ?', [req.params.id]);
   if (!l) throw httpError(404, 'Request not found', 'NOT_FOUND');
   if (!isAdmin(req)) {
     if (l.employee_id !== req.user.employeeId) throw httpError(403, 'Not allowed', 'FORBIDDEN');
     if (l.status !== 'Pending') throw httpError(409, 'Only pending requests can be cancelled', 'DECIDED');
   }
   await db.query('DELETE FROM leave_requests WHERE id = ?', [req.params.id]);
+  dropLeaveDoc(l.doc_path);
   res.json({ ok: true });
 }));
 
@@ -691,6 +798,7 @@ Object.assign(ctx, require('./src/reports')(app, db, ctx)); // dayRows, monthRep
 require('./src/employees')(app, db, ctx);
 require('./src/photo')(app, db, ctx);
 require('./src/overtime')(app, db, ctx);
+require('./src/payroll')(app, db, ctx);
 
 // API មិនស្គាល់ និងកំហុសទូទៅ ឆ្លើយជា JSON
 app.use('/api/admin', requireRole('admin')); // API ថ្មីក្រោម /api/admin/* ត្រូវការ admin ជានិច្ច
@@ -731,8 +839,13 @@ async function migrate() {
     guarantor_name: 'VARCHAR(100) NULL', guarantor_relation: 'VARCHAR(40) NULL', guarantor_phone: 'VARCHAR(30) NULL',
     handover_to: 'VARCHAR(100) NULL', contact_phone: 'VARCHAR(30) NULL',
   })) await ensureColumn('leave_requests', name, def);
+  await db.query(`CREATE TABLE IF NOT EXISTS audit_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id INT NULL, username VARCHAR(50) NOT NULL, action VARCHAR(40) NOT NULL,
+    target VARCHAR(120), detail VARCHAR(255), ip VARCHAR(45), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (created_at))`);
   await ensureColumn('leave_requests', 'days', 'DECIMAL(4,1) NULL');
   await ensureColumn('leave_requests', 'half_day', 'VARCHAR(2) NULL');
+  await ensureColumn('leave_requests', 'doc_path', 'VARCHAR(80) NULL');
+  await ensureColumn('employees', 'base_salary', 'DECIMAL(10,2) NULL');
   await db.query(`CREATE TABLE IF NOT EXISTS overtime_requests (
     id INT AUTO_INCREMENT PRIMARY KEY, employee_id INT NOT NULL, work_date DATE NOT NULL, hours DECIMAL(4,1) NOT NULL,
     reason VARCHAR(255), status ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending',
@@ -772,7 +885,9 @@ migrate()
     const purgeLogs = () => db.query('DELETE FROM login_logs WHERE created_at < NOW() - INTERVAL ? DAY', [keepDays])
       .then(([r]) => r.affectedRows && console.log(`Purged ${r.affectedRows} login log(s) older than ${keepDays} days`))
       .catch(e => console.error('purge login_logs:', e.message));
-    purgeLogs(); setInterval(purgeLogs, 24 * 3600 * 1000).unref();
+    const auditDays = Math.max(30, parseInt(process.env.AUDIT_RETENTION_DAYS, 10) || 365);
+    const purgeAudit = () => db.query('DELETE FROM audit_log WHERE created_at < NOW() - INTERVAL ? DAY', [auditDays]).catch(e => console.error('purge audit_log:', e.message));
+    purgeLogs(); purgeAudit(); setInterval(() => { purgeLogs(); purgeAudit(); }, 24 * 3600 * 1000).unref();
     const srv = app.listen(port, () => console.log(`Running at http://localhost:${port}`));
     const stop = () => srv.close(() => db.end().finally(() => process.exit(0)));
     process.on('SIGTERM', stop); process.on('SIGINT', stop);

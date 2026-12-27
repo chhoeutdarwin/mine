@@ -98,9 +98,10 @@ function setTheme(th) {
 }
 
 /* ---------- 4. route ---------- */
-const VIEWS = ['dashboard', 'attendance', 'leave', 'overtime', 'team', 'teams', 'add', 'accounts', 'activity', 'qr', 'profile'];
+const VIEWS = ['dashboard', 'attendance', 'leave', 'overtime', 'payroll', 'team', 'teams', 'add', 'accounts', 'qr', 'profile'];
 const NAVMAP = { add: 'team' };
 function showView(v, keep) {
+  if (v === 'activity') { accTab = 'login'; actTab = 'login'; v = 'accounts'; } // តំណចាស់ #activity → Accounts
   if (!VIEWS.includes(v)) v = 'dashboard';
   if (stopped) v = 'profile';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
@@ -109,6 +110,8 @@ function showView(v, keep) {
   $$('#bnav button').forEach(b => b.classList.toggle('on', b.dataset.go === nav));
   $('#pageTitle').textContent = t('t_' + v); $('#pageSub').textContent = t('s_' + v);
   document.body.classList.remove('nav-open');
+  if (v === 'payroll') loadPayroll(payMonth);
+  if (v === 'accounts') applyAccTab();
   if (v === 'add' && !editId && !$('#f-pw').value) resetForm(); // បើកតាម URL/ប៊ូតុងផ្សេង => ត្រូវមានពាក្យសម្ងាត់បណ្តោះអាសន្ន
   if (!keep) window.scrollTo(0, 0);
 }
@@ -304,6 +307,7 @@ function resetForm(x) {
   $$('input[name=s]')[Math.max(0, SCHED.indexOf(v.work_schedule))].checked = true;
   $('#f-er').selectedIndex = Math.max(0, REL.indexOf(v.emergency_relation));
   $('#f-id').value = $('#pvId').textContent = x ? code(x.id) : '—';
+  $('#f-salary').value = v.base_salary ?? '';
   formPhoto = null; userTouched = false;
   [$('#addAv'), $('#pvAv')].forEach(n => { setPreview(n, ''); n.className = n.className.replace(/ ph-\d+/g, ''); if (x && photos.has(x.id)) { n.className += ' ph-' + x.id; n.textContent = ''; } });
   // គណនី login: ពេលបន្ថែមថ្មីប៉ុណ្ណោះ
@@ -326,7 +330,7 @@ async function saveEmployee() {
   const val = id => $('#' + id).value;
   const body = {
     name: val('f-en'), name_kh: val('f-kh'), phone: val('f-phone'), position: val('f-pos'), email: val('f-mail'), address: val('f-addr'),
-    national_id: val('f-nid'), dob: val('f-dob'), join_date: val('f-join'), department_id: Number(val('f-dept')) + 1,
+    national_id: val('f-nid'), base_salary: val('f-salary'), dob: val('f-dob'), join_date: val('f-join'), department_id: Number(val('f-dept')) + 1,
     gender: $$('input[name=g]')[1].checked ? 'F' : 'M', employment_type: TYPES[$('#f-type').selectedIndex],
     work_schedule: SCHED[$$('input[name=s]').findIndex(r => r.checked)],
     emergency_name: val('f-ec'), emergency_phone: val('f-ep'), emergency_relation: REL[$('#f-er').selectedIndex],
@@ -391,21 +395,21 @@ function drawAttendance() {
       if (r.check_in || s === 'absent') act += `<button class="btn ghost sm" data-x="clear" data-id="${r.id}" title="${L('Remove today’s record', 'សម្អាតកំណត់ត្រាថ្ងៃនេះ')}">${t('bUndo')}</button>`;
     }
     const method = r.check_in_method === 'qr' ? t('mQr') : r.check_in_method === 'manual' ? t('mManual') : '—';
-    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum">${hm5(r.check_in)}</td><td class="tnum">${hm5(r.check_out)}</td><td>${method}</td><td class="tnum">${r.check_in_dist != null ? r.check_in_dist + ' m' : '—'}</td><td>${chip(s)}</td><td class="r">${act}</td></tr>`;
-  }).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`;
+    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum">${hm5(r.check_in)}</td><td class="tnum">${hm5(r.check_out)} ${r.early ? `<span class="chip late" style="height:20px;font-size:11px">${L('Left early', 'ចេញមុន')}</span>` : ''}</td><td class="tnum">${r.hours ? r.hours + L(' h', ' ម៉ោង') : '—'}</td><td>${method}</td><td class="tnum">${r.check_in_dist != null ? r.check_in_dist + ' m' : '—'}</td><td>${chip(s)}</td><td class="r">${act}</td></tr>`;
+  }).join('') || `<tr><td colspan="9" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`;
   const note = d.dayOff ? `<div class="banner info">${ico('cal')}${d.dayOff.name ? esc(lang === 'km' ? d.dayOff.name.kh : d.dayOff.name.en) : t(d.dayOff.reason === 'holiday' ? 'dayHoliday' : 'dayWeekend')}</div>` : '';
   const rp = report ? report.rows.map((r, i) => {
     const e = vmFromRow(r);
-    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum">${r.workingDays}</td><td class="tnum">${r.present}</td><td class="tnum">${r.late}</td><td class="tnum">${r.onLeave}</td><td class="tnum">${r.absent}</td><td class="tnum">${r.rate === null ? '—' : r.rate + '%'}</td></tr>`;
-  }).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>` : '<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">…</td></tr>';
+    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum">${r.workingDays}</td><td class="tnum">${r.present}</td><td class="tnum">${r.late}</td><td class="tnum">${r.onLeave}</td><td class="tnum">${r.absent}</td><td class="tnum">${r.hours}</td><td class="tnum">${r.early || 0}</td><td class="tnum">${r.missedOut || 0}</td><td class="tnum">${r.rate === null ? '—' : r.rate + '%'}</td></tr>`;
+  }).join('') || `<tr><td colspan="11" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>` : '<tr><td colspan="11" class="empty" style="text-align:center;padding:24px">…</td></tr>';
   $('#v-attendance').innerHTML = `<div class="page-head"><div><h2>${t('t_attendance')}</h2><p>${isToday ? '' : t('histNote')}</p></div>
       <div class="actions"><label class="row-flex"><span class="help">${t('dateLbl')}</span><input class="inp" type="date" id="attDate" value="${d.date}" max="${dash.today}" style="width:160px"></label>
       <button class="btn ghost" data-x="today">${t('today')}</button><button class="btn ghost" data-x="exportday">${ico('dl')}<span>${t('exportDay')}</span></button></div></div>
     ${note}
-    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thIn')}</th><th>${t('thOut')}</th><th>${t('thMethod')}</th><th>${t('thDist')}</th><th>${t('thStatus')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thIn')}</th><th>${t('thOut')}</th><th>${L('Hours', 'ម៉ោងធ្វើការ')}</th><th>${t('thMethod')}</th><th>${t('thDist')}</th><th>${t('thStatus')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
     <div class="page-head" style="margin-top:8px"><div><h2 style="font-size:18px">${t('rpH')}</h2></div>
       <div class="actions"><input class="inp" type="month" id="rpMonth" value="${month}" max="${dash.today.slice(0, 7)}" style="width:170px"><a class="btn ghost" href="/api/reports/monthly?month=${month}&format=csv">${ico('dl')}<span>${t('rpDl')}</span></a></div></div>
-    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thWork')}</th><th>${t('thOnTime')}</th><th>${t('thLateC')}</th><th>${t('thLeaveC')}</th><th>${t('thAbs')}</th><th>${t('thRate')}</th></tr></thead><tbody>${rp}</tbody></table></div></div>`;
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thWork')}</th><th>${t('thOnTime')}</th><th>${t('thLateC')}</th><th>${t('thLeaveC')}</th><th>${t('thAbs')}</th><th>${L('Hours', 'ម៉ោង')}</th><th>${L('Left early', 'ចេញមុន')}</th><th>${L('No out', 'គ្មានចេញ')}</th><th>${t('thRate')}</th></tr></thead><tbody>${rp}</tbody></table></div></div>`;
 }
 async function loadDay(date) { attDate = date === dash.today ? '' : date; await load(true); }
 async function loadReport(month) {
@@ -429,7 +433,7 @@ function drawLeave() {
   const stName = { Pending: t('lvPending'), Approved: t('lvApproved'), Rejected: t('lvRejected') };
   const stCls = { Pending: 'late', Approved: 'ok', Rejected: 'absent' };
   const today = dash ? dash.today : ymd(new Date());
-  const row = (l, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td class="tnum">${l.days ?? '—'}${l.half_day ? ' ' + l.half_day : ''}</td><td>${esc(l.reason || '')}${l.guarantor_name ? `<br><small style="color:var(--muted)">🤝 ${esc(l.guarantor_name)}${l.guarantor_phone ? ' · ' + esc(l.guarantor_phone) : ''}${l.handover_to ? ' · ' + esc(l.handover_to) : ''}</small>` : ''}</td>
+  const row = (l, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${esc(l.name)}</td><td>${leaveName(l.leave_type)}</td><td class="tnum">${l.start_date} → ${l.end_date}</td><td class="tnum">${l.days ?? '—'}${l.half_day ? ' ' + l.half_day : ''}${l.doc ? ` <a target="_blank" rel="noopener" href="/api/leave-docs/${encodeURIComponent(l.doc)}" title="${L('Medical certificate', 'លិខិតពេទ្យ')}">${ico('eye')}</a>` : ''}</td><td>${esc(l.reason || '')}${l.guarantor_name ? `<br><small style="color:var(--muted)">🤝 ${esc(l.guarantor_name)}${l.guarantor_phone ? ' · ' + esc(l.guarantor_phone) : ''}${l.handover_to ? ' · ' + esc(l.handover_to) : ''}</small>` : ''}</td>
     <td><span class="chip ${stCls[l.status]}">${stName[l.status]}</span></td>
     <td class="r"><span class="row-act">${l.status === 'Pending' ? `<button class="btn sm" data-x="approve" data-id="${l.id}">${t('approve')}</button> <button class="btn ghost sm" data-x="reject" data-id="${l.id}">${t('reject')}</button>` : ''}
       <button class="mini del" data-x="lvdel" data-id="${l.id}" aria-label="${t('delOk')}" title="${t('delOk')}">${ico('trash')}</button></span></td></tr>`;
@@ -442,7 +446,13 @@ function drawLeave() {
       <input class="inp" style="width:220px;flex:1" id="lv-r" maxlength="200" placeholder="${t('phReason')}"><button class="btn" data-x="leave">${t('lvReq')}</button></div></div>
     <div class="card"><div class="toolbar"><div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${leaveFilter === f ? 'on' : ''}" data-x="lvfilter" data-id="${f}">${f === 'all' ? t('lvAll') : stName[f]}</button>`).join('')}</div></div>
       <div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thType')}</th><th>${t('thDates')}</th><th>${L('Days', 'ថ្ងៃ')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead>
-      <tbody>${list.map(row).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>`;
+      <tbody>${list.map(row).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>
+    <div class="card" style="margin-top:16px"><div class="card-h"><h2>${L('Annual leave balances', 'សមតុល្យច្បាប់ប្រចាំឆ្នាំ')} ${leaveBal ? leaveBal.year : ''}</h2><span class="hint grow">${L('Default', 'លំនាំដើម')} ${leaveBal ? leaveBal.defaultDays : 18} ${L('days', 'ថ្ងៃ')} · ${L('edit a number and press Save', 'កែលេខ រួចចុចរក្សាទុក')}</span></div>
+      <div class="tbl-wrap"><table style="min-width:620px"><thead><tr><th>#</th><th>${t('thEmp')}</th><th>${L('Allowance', 'ថ្ងៃអនុញ្ញាត')}</th><th>${L('Used', 'បានប្រើ')}</th><th>${L('Pending', 'រង់ចាំ')}</th><th>${L('Remaining', 'នៅសល់')}</th><th>${L('Sick used', 'ឈឺបានប្រើ')}</th><th></th></tr></thead>
+      <tbody>${(leaveBal ? leaveBal.rows : []).map((r, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td><b>${esc(lang === 'km' ? r.name_kh || r.name : r.name)}</b></td>
+        <td><input class="inp" type="number" min="0" max="120" step="0.5" id="bal-${r.employee_id}" value="${r.total}" style="width:90px"></td>
+        <td class="tnum">${r.approved}</td><td class="tnum">${r.pending}</td><td class="tnum"><b>${r.remaining}</b></td><td class="tnum">${r.sickUsed}</td>
+        <td class="r"><button class="btn ghost sm" data-x="balsave" data-id="${r.employee_id}">${L('Save', 'រក្សាទុក')}</button></td></tr>`).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">—</td></tr>`}</tbody></table></div></div>`;
 }
 
 /* ---------- 13. គណនី ---------- */
@@ -479,7 +489,8 @@ function prepAccountModal() {
 
 
 /* ---------- 15. សកម្មភាព (Activity log) ---------- */
-let ot = [], otF = 'all', otQ = '';
+let ot = [], otF = 'all', otQ = '', leaveBal = null, audit = [], actTab = 'login', pay = null, payMonth = '', payHide = false;
+let accTab = 'users';
 let actF = 'all', actQ = '', actR = 'all', actN = 25;
 const devOf = ua => { ua = ua || ''; if (!ua) return '—';
   const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : L('Browser', 'កម្មវិធីរុករក');
@@ -497,6 +508,7 @@ function actRows() {
 }
 function fillAct() {
   if (!$('#actRows')) return;
+  if (actTab === 'audit') return renderAudit();
   const all = actRows(), rows = all.slice(0, actN);
   const failCount = {}; (activity || []).forEach(a => { if (a.action === 'failed') failCount[a.username] = (failCount[a.username] || 0) + 1; });
   $('#actRows').innerHTML = rows.map((a, i) => { const [ic, c, lb] = EV[a.action] || EV.login;
@@ -508,31 +520,56 @@ function fillAct() {
   $('#actCount').textContent = L(`Showing ${rows.length} of ${all.length}`, `បង្ហាញ ${rows.length} ក្នុងចំណោម ${all.length}`);
   $('#actMore').style.display = all.length > rows.length ? '' : 'none';
 }
+const AUD = {
+  'leave.approve': ['Approved leave', 'អនុម័តច្បាប់'], 'leave.reject': ['Rejected leave', 'បដិសេធច្បាប់'], 'leave.delete': ['Deleted leave', 'លុបច្បាប់'], 'leave.add': ['Added leave', 'បន្ថែមច្បាប់'], 'leave.balance': ['Changed leave balance', 'ប្តូរសមតុល្យច្បាប់'],
+  'overtime.approve': ['Approved overtime', 'អនុម័តថែមម៉ោង'], 'overtime.reject': ['Rejected overtime', 'បដិសេធថែមម៉ោង'], 'overtime.delete': ['Deleted overtime', 'លុបថែមម៉ោង'], 'overtime.add': ['Added overtime', 'បន្ថែមថែមម៉ោង'],
+  'attendance.check-in': ['Manual check-in', 'ចុះចូលដោយដៃ'], 'attendance.check-out': ['Manual check-out', 'ចុះចេញដោយដៃ'], 'attendance.absent': ['Marked absent', 'កត់អវត្តមាន'], 'attendance.clear': ['Cleared attendance', 'សម្អាតវត្តមាន'], 'attendance.review': ['Reviewed check-in', 'ពិនិត្យវត្តមាន'], 'attendance.delete': ['Deleted attendance record', 'លុបកំណត់ត្រាវត្តមាន'],
+  'scanlog.delete': ['Deleted scan log', 'លុបកំណត់ត្រាស្កេន'], 'office.update': ['Changed office settings', 'ប្តូរការកំណត់ការិយាល័យ'], 'office.qr': ['Regenerated QR', 'បង្កើត QR ថ្មី'],
+  'account.create': ['Created account', 'បង្កើតគណនី'], 'account.reset': ['Reset password', 'កំណត់ពាក្យសម្ងាត់ឡើងវិញ'], 'account.delete': ['Deleted account', 'លុបគណនី'], 'account.unlock': ['Unlocked account', 'ដោះសោគណនី'],
+  'employee.create': ['Added employee', 'បន្ថែមបុគ្គលិក'], 'employee.update': ['Edited employee', 'កែបុគ្គលិក'], 'employee.remove': ['Removed employee', 'ដកបុគ្គលិក'], 'employee.restore': ['Restored employee', 'ស្តារបុគ្គលិក'], 'employee.photo': ['Changed photo', 'ប្តូររូបថត'],
+  'calendar.add': ['Added calendar item', 'បន្ថែមប្រតិទិន'], 'calendar.delete': ['Deleted calendar item', 'លុបប្រតិទិន'], 'payroll.view': ['Viewed payroll', 'មើលប្រាក់ខែ'], 'payroll.export': ['Exported payroll', 'ទាញយកប្រាក់ខែ'], other: ['Other change', 'ការកែផ្សេង'] };
+function renderAudit() {
+  const q = actQ.toLowerCase(), rows = (audit || []).filter(a => !q || (a.username + ' ' + a.action + ' ' + (a.target || '') + ' ' + (AUD[a.action] || [''])[0]).toLowerCase().includes(q)).slice(0, actN);
+  $('#actRows').innerHTML = rows.map((a, i) => { const lb = AUD[a.action] || [a.action, a.action];
+    return `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td class="tnum">${esc(actWhen(a))}</td><td><b>${esc(a.username)}</b></td><td><span class="chip ${/delete|remove|reject|reset/.test(a.action) ? 'late' : /payroll/.test(a.action) ? 'role' : 'plain'}">${esc(L(lb[0], lb[1]))}</span></td><td>${esc(a.target || '—')}</td><td>${esc(a.detail || '')}</td><td class="tnum">${esc(a.ip || '—')}</td></tr>`; }).join('')
+    || `<tr><td colspan="7" class="empty" style="text-align:center;padding:28px">${L('No activity found', 'រកមិនឃើញសកម្មភាព')}</td></tr>`;
+  $('#actCount').textContent = L(`Showing ${rows.length} of ${(audit || []).length}`, `បង្ហាញ ${rows.length} ក្នុងចំណោម ${(audit || []).length}`);
+  $('#actMore').style.display = (audit || []).length > rows.length ? '' : 'none';
+}
+function applyAccTab() {
+  const tabs = [['users', L('Accounts', 'គណនី')], ['login', L('Sign-ins', 'ការចូលប្រើ')], ['audit', L('Admin actions', 'សកម្មភាព Admin')]];
+  const bar = $('#accTabs'); if (!bar) return;
+  bar.innerHTML = tabs.map(([k, n]) => `<button class="${accTab === k ? 'on' : ''}" data-x="acctab" data-id="${k}">${n}</button>`).join('');
+  $('#accUsers').style.display = accTab === 'users' ? '' : 'none';
+  $('#accAct').style.display = accTab === 'users' ? '' : 'none';
+  $('#v-activity').style.display = accTab === 'users' ? 'none' : '';
+  if (accTab !== 'users') { actTab = accTab; renderActivity(); }
+}
 function renderActivity() {
   const v = $('#v-activity'); if (!v) return;
   const day = dash ? dash.today : ymd(new Date()), list = activity || [];
   const today = list.filter(a => actDay(a) === day);
   const stat = (ic, cls, lb, n, ft) => `<div class="card stat"><div class="top"><span class="ic ${cls}">${ico(ic, 'ico')}</span><span>${lb}</span></div><div class="num"><b class="tnum">${n}</b></div><div class="foot">${ft}</div></div>`;
   const users24 = new Set(list.filter(a => a.action === 'login' && Date.now() - new Date(String(a.created_at).replace(' ', 'T')) < 864e5).map(a => a.username)).size;
-  v.innerHTML = `<div class="page-head"><div><h2>${t('t_activity')}</h2><p>${t('s_activity')}</p></div>
-      <div class="actions"><button class="btn ghost" data-x="actcsv">${ico('dl')}<span>${L('Export CSV', 'ទាញយក CSV')}</span></button></div></div>
-    <div class="act-stats">
+  v.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn ghost" data-x="actcsv">${ico('dl')}<span>${L('Export CSV', 'ទាញយក CSV')}</span></button></div>
+    ${actTab === 'audit' ? '' : `<div class="act-stats">
       ${stat('check', '', L('Sign-ins today', 'ចូលប្រើថ្ងៃនេះ'), today.filter(a => a.action === 'login').length, L('Successful', 'ជោគជ័យ'))}
       ${stat('alert', 'd', L('Failed today', 'ចូលខុសថ្ងៃនេះ'), today.filter(a => a.action === 'failed').length, L('Wrong password attempts', 'ព្យាយាមខុសពាក្យសម្ងាត់'))}
       ${stat('users', '', L('Active users (24h)', 'អ្នកប្រើសកម្ម (២៤ម៉ោង)'), users24, L('Signed in at least once', 'បានចូលយ៉ាងតិចម្តង'))}
       ${stat('lock', 'd', L('Locked accounts', 'គណនីជាប់សោ'), users.filter(u => u.status === 'locked').length, L('Need an admin to unlock', 'ត្រូវការ admin ដោះសោ'))}
-    </div>
+    </div>`}
     <div class="card"><div class="toolbar">
       <label class="search">${ico('search')}<input id="actSearch" placeholder="${L('Search username or IP', 'ស្វែងរកឈ្មោះគណនី ឬ IP')}" value="${esc(actQ)}"></label>
-      <div class="seg">${[['all', L('All', 'ទាំងអស់')], ['login', L('Sign-ins', 'ចូលប្រើ')], ['failed', L('Failed', 'ចូលខុស')], ['password_change', L('Password', 'ពាក្យសម្ងាត់')], ['created', L('New', 'ថ្មី')]].map(([k, n]) => `<button class="${actF === k ? 'on' : ''}" data-x="actf" data-id="${k}">${n}</button>`).join('')}</div>
-      <div class="seg">${[['today', L('Today', 'ថ្ងៃនេះ')], ['7d', L('7 days', '៧ថ្ងៃ')], ['all', L('All time', 'ទាំងអស់')]].map(([k, n]) => `<button class="${actR === k ? 'on' : ''}" data-x="actr" data-id="${k}">${n}</button>`).join('')}</div>
+      ${actTab === 'audit' ? '' : `<div class="seg">${[['all', L('All', 'ទាំងអស់')], ['login', L('Sign-ins', 'ចូលប្រើ')], ['failed', L('Failed', 'ចូលខុស')], ['password_change', L('Password', 'ពាក្យសម្ងាត់')], ['created', L('New', 'ថ្មី')]].map(([k, n]) => `<button class="${actF === k ? 'on' : ''}" data-x="actf" data-id="${k}">${n}</button>`).join('')}</div>
+      <div class="seg">${[['today', L('Today', 'ថ្ងៃនេះ')], ['7d', L('7 days', '៧ថ្ងៃ')], ['all', L('All time', 'ទាំងអស់')]].map(([k, n]) => `<button class="${actR === k ? 'on' : ''}" data-x="actr" data-id="${k}">${n}</button>`).join('')}</div>`}
     </div>
-    <div class="tbl-wrap"><table style="min-width:720px"><thead><tr><th>#</th><th>${L('Time', 'ពេលវេលា')}</th><th>${L('User', 'គណនី')}</th><th>${t('lRole')}</th><th>${L('Event', 'ព្រឹត្តិការណ៍')}</th><th>IP</th><th>${L('Device', 'ឧបករណ៍')}</th></tr></thead><tbody id="actRows"></tbody></table></div>
+    <div class="tbl-wrap"><table style="min-width:720px"><thead><tr><th>#</th><th>${L('Time', 'ពេលវេលា')}</th><th>${L('User', 'គណនី')}</th>${actTab === 'audit' ? `<th>${L('Action', 'សកម្មភាព')}</th><th>${L('Target', 'គោលដៅ')}</th><th>${L('Detail', 'ព័ត៌មាន')}</th><th>IP</th>` : `<th>${t('lRole')}</th><th>${L('Event', 'ព្រឹត្តិការណ៍')}</th><th>IP</th><th>${L('Device', 'ឧបករណ៍')}</th>`}</tr></thead><tbody id="actRows"></tbody></table></div>
     <div class="tbl-foot"><span id="actCount"></span><button class="btn ghost sm" id="actMore" data-x="actmore" style="margin-left:auto">${L('Show more', 'បង្ហាញបន្ថែម')}</button></div></div>`;
   $('#actSearch').oninput = e => { actQ = e.target.value; actN = 25; fillAct(); };
   fillAct();
 }
 function exportActivity() {
+  if (actTab === 'audit') return saveCsv(`audit-${dash ? dash.today : ymd(new Date())}.csv`, ['Time', 'Admin', 'Action', 'Target', 'Detail', 'IP'], (audit || []).map(a => [actWhen(a), a.username, a.action, a.target || '', a.detail || '', a.ip || '']));
   saveCsv(`activity-${dash ? dash.today : ymd(new Date())}.csv`, ['Time', 'User', 'Role', 'Event', 'IP', 'Device'],
     actRows().map(a => [actWhen(a), a.username, a.role || '', (EV[a.action] || EV.login)[2](), a.ip || '', devOf(a.ua)]));
 }
@@ -588,6 +625,37 @@ function exportOvertime() {
   ot.filter(r => r.status === 'Approved' && String(r.work_date).slice(0, 7) === month).forEach(r => {
     const x = by.get(r.employee_id) || { name: r.name, h: 0, w: 0, d: 0 }; x.h += Number(r.hours); x.w += Number(r.hours) * r.rate; x.d++; by.set(r.employee_id, x); });
   saveCsv(`overtime-${month}.csv`, ['Name', 'Days', 'Approved hours', 'Pay-weighted hours'], [...by.values()].map(x => [x.name, x.d, x.h, x.w]));
+}
+
+/* ---------- 18. ប្រាក់ខែ (Payroll) ---------- */
+const usd = n => n == null ? '—' : (payHide ? '••••' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+async function loadPayroll(month) {
+  payMonth = month || (dash ? dash.today : ymd(new Date())).slice(0, 7);
+  try { pay = await api('/api/payroll?month=' + payMonth); } catch (e) { fail(e); return; }
+  drawPayroll();
+}
+function drawPayroll() {
+  const v = $('#v-payroll'); if (!v) return;
+  const p = pay, max = (dash ? dash.today : ymd(new Date())).slice(0, 7);
+  const stat = (ic, cls, lb, n, ft) => `<div class="card stat"><div class="top"><span class="ic ${cls}">${ico(ic, 'ico')}</span><span>${lb}</span></div><div class="num"><b class="tnum">${n}</b></div><div class="foot">${ft}</div></div>`;
+  v.innerHTML = `<div class="page-head"><div><h2>${t('t_payroll')}</h2><p>${t('s_payroll')}</p></div>
+      <div class="actions"><input class="inp" type="month" id="payMonth" value="${payMonth}" max="${max}" style="width:170px">
+      <button class="btn ghost" data-x="payhide">${ico(payHide ? 'eye' : 'lock')}<span>${payHide ? L('Show amounts', 'បង្ហាញចំនួនទឹកប្រាក់') : L('Hide amounts', 'លាក់ចំនួនទឹកប្រាក់')}</span></button>
+      <a class="btn ghost" href="/api/payroll?month=${payMonth}&format=csv">${ico('dl')}<span>${L('Export CSV', 'ទាញយក CSV')}</span></a></div></div>
+    ${p && p.partial ? `<div class="banner info">${ico('clock')}${L(`Month in progress: absences counted up to ${p.upTo}. Final figures after month end.`, `ខែកំពុងដំណើរការ៖ អវត្តមានរាប់ដល់ ${p.upTo}។ លេខចុងក្រោយបន្ទាប់ពីចប់ខែ។`)}</div>` : ''}
+    ${p && p.totals.missingSalary ? `<div class="banner warn">${ico('alert')}${L(`${p.totals.missingSalary} employee(s) have no base salary. Set it in Employees > Edit.`, `បុគ្គលិក ${p.totals.missingSalary} នាក់មិនទាន់មានប្រាក់ខែគោល។ កំណត់ក្នុង បុគ្គលិក > កែ។`)}</div>` : ''}
+    <div class="act-stats">
+      ${stat('users', '', L('Base salaries', 'ប្រាក់ខែគោលសរុប'), p ? usd(p.totals.salary) : '…', `${p ? p.rows.length : 0} ${L('employees', 'នាក់')}`)}
+      ${stat('alert', 'd', L('Deductions', 'ការកាត់សរុប'), p ? usd(p.totals.deduction) : '…', L('Absent + unpaid leave', 'អវត្តមាន + ច្បាប់គ្មានប្រាក់'))}
+      ${stat('clock', 'w', L('Overtime pay', 'ប្រាក់ថែមម៉ោង'), p ? usd(p.totals.otPay) : '…', L('×1.5 weekday · ×2 day off', '×1.5 ថ្ងៃធម្មតា · ×2 ថ្ងៃឈប់'))}
+      ${stat('check', '', L('Net to pay', 'សរុបត្រូវបើក'), p ? usd(p.totals.net) : '…', L('Before tax / NSSF', 'មុនពន្ធ / NSSF'))}
+    </div>
+    <div class="card"><div class="tbl-wrap"><table style="min-width:900px"><thead><tr><th>#</th><th>${t('thEmp')}</th><th>${L('Base salary', 'ប្រាក់ខែគោល')}</th><th>${L('Absent', 'អវត្តមាន')}</th><th>${L('Unpaid leave', 'ច្បាប់គ្មានប្រាក់')}</th><th>${L('Deduction', 'កាត់')}</th><th>${L('OT hours', 'ម៉ោងថែម')}</th><th>${L('OT pay', 'ប្រាក់ថែម')}</th><th>${L('Net pay', 'សរុបទទួល')}</th></tr></thead><tbody>
+      ${p ? p.rows.map((r, n) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${n + 1}</td><td><b>${esc(lang === 'km' ? r.name_kh || r.name : r.name)}</b><br><small style="color:var(--muted)">${esc(r.position || '')}</small></td>
+        <td class="tnum">${usd(r.salary)}</td><td class="tnum">${r.absent}${r.notEmployed ? ` <small style="color:var(--muted)">(+${r.notEmployed} ${L('before joining', 'មុនចូល')})</small>` : ''}</td><td class="tnum">${r.unpaid}</td>
+        <td class="tnum" style="color:var(--danger-ink)">${r.deduction ? '−' + usd(r.deduction) : usd(r.deduction)}</td><td class="tnum">${r.otHours}${r.otHours ? ` <small style="color:var(--muted)">(${r.otWeighted})</small>` : ''}</td><td class="tnum">${usd(r.otPay)}</td><td class="tnum"><b>${usd(r.net)}</b></td></tr>`).join('') || `<tr><td colspan="9" class="empty" style="text-align:center;padding:28px">${t('noRows')}</td></tr>` : `<tr><td colspan="9" class="empty" style="text-align:center;padding:28px">…</td></tr>`}
+      </tbody></table></div></div>
+    <p class="hint" style="margin:12px 4px">${L(`Daily pay = base salary ÷ ${p ? p.fullDays : '—'} working days this month · hourly = daily ÷ ${p ? p.hoursPerDay : 8} h. Tax and NSSF are not included.`, `ប្រាក់ក្នុងមួយថ្ងៃ = ប្រាក់ខែគោល ÷ ${p ? p.fullDays : '—'} ថ្ងៃធ្វើការក្នុងខែ · ម៉ោង = ថ្ងៃ ÷ ${p ? p.hoursPerDay : 8} ម៉ោង។ មិនរួមបញ្ចូលពន្ធ និង NSSF។`)}</p>`;
 }
 
 /* ---------- 16. ការជូនដំណឹង (Bell) ---------- */
@@ -770,6 +838,7 @@ const actions = {
   approve: id => run(() => api(`/api/leaves/${id}/approve`, 'POST')),
   reject: id => run(() => api(`/api/leaves/${id}/reject`, 'POST')),
   lvdel: async id => { if (await ask(t('lvDelT'), t('lvDelTxt'), t('delOk'))) run(() => api('/api/leaves/' + id, 'DELETE')); },
+  acctab: k => { accTab = k; if (k !== 'users') actTab = k; actN = 25; applyAccTab(); },
   actf: f => { actF = f; actN = 25; renderActivity(); },
   actr: f => { actR = f; actN = 25; renderActivity(); },
   actmore: () => { actN += 25; fillAct(); },
@@ -784,6 +853,8 @@ const actions = {
     if (!$('#ot-e').value || !d || !r) return toast('', L('Fill employee, date and reason', 'សូមបំពេញបុគ្គលិក ថ្ងៃ និងមូលហេតុ'), true);
     run(() => api('/api/overtime', 'POST', { employee_id: $('#ot-e').value, work_date: d, hours: $('#ot-h').value, reason: r }));
   },
+  balsave: id => { const el = $('#bal-' + id); run(() => api('/api/leave-balances', 'PUT', { employee_id: Number(id), year: leaveBal.year, total_days: Number(el.value) }).then(async r => { leaveBal = await api('/api/leave-balances'); return r; })); },
+  payhide: () => { payHide = !payHide; drawPayroll(); },
   lvfilter: f => { leaveFilter = f; withForms(drawLeave); },
   leave: () => {
     const a = $('#lv-a').value, b = $('#lv-b').value;
@@ -843,6 +914,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', ev => {
   if (ev.target.id === 'attDate' && ev.target.value) loadDay(ev.target.value).catch(fail);
   if (ev.target.id === 'rpMonth' && ev.target.value) loadReport(ev.target.value);
+  if (ev.target.id === 'payMonth' && ev.target.value) loadPayroll(ev.target.value);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeM(); document.body.classList.remove('nav-open'); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#gSearch').focus(); } });
 $$('.scrim').forEach(m => m.addEventListener('mousedown', e => { if (e.target === m) closeM(); }));
@@ -941,7 +1013,7 @@ function withForms(fn) {
 }
 function renderAll() {
   withForms(() => {
-    fillDepts(); renderDash(); renderCal(); renderTeam(); renderTeams(); renderAdd(); renderAcc(); renderProfile();
+    fillDepts(); renderDash(); renderCal(); renderTeam(); renderTeams(); renderAdd(); renderAcc(); renderProfile(); applyAccTab();
     drawAttendance(); drawLeave(); drawQR(); renderActivity(); drawOvertime(); renderNotif();
   });
   showView((location.hash || '#dashboard').slice(1), true);
@@ -961,13 +1033,13 @@ async function load(force) {
   const heavy = force || !summary || Date.now() - heavyAt > 60000; // ទិន្នន័យធ្ងន់ (QR, រូបថត...) ទាញរៀងរាល់ ១ នាទី ឬពេលមានសកម្មភាព
   const [d, lv, rv, otl] = await Promise.all([api('/api/dashboard'), api('/api/leaves'), api('/api/attendance/review'), api('/api/overtime')]);
   let h = null;
-  if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity', '/api/scan-logs'].map(u => api(u)));
+  if (heavy) h = await Promise.all(['/api/v2/employees', '/api/v2/employees?former=1', '/api/v2/users', '/api/office', '/api/v2/photos', '/api/v2/me/summary', '/api/calendar', '/api/v2/activity', '/api/scan-logs', '/api/leave-balances', '/api/v2/audit'].map(u => api(u)));
   const dd = attDate && attDate !== d.today ? await api('/api/attendance/day?date=' + attDate) : null;
   const light = JSON.stringify([d, lv, dd, rv, otl]), hv = h ? JSON.stringify(h) : '';
   if (!force && light === lastLight && (!h || hv === lastHeavy)) return;
   lastLight = light; if (h) { lastHeavy = hv; heavyAt = Date.now(); }
   dash = d; leaves = lv; reviewRows = rv; ot = otl; dayData = dd || { date: d.today, rows: d.rows, dayOff: d.dayOff };
-  if (h) { [empList, former, users, office, , summary, cal, activity, scanLogs] = h; photoCss(h[4]); }
+  if (h) { [empList, former, users, office, , summary, cal, activity, scanLogs, leaveBal, audit] = h; photoCss(h[4]); }
   const today = new Map(dash.rows.map(r => [r.id, r]));
   RAW.clear();
   E.splice(0, E.length, ...empList.map(x => {

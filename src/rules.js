@@ -74,7 +74,26 @@ function createRules({ lateAfter = '08:15:00', workDays = new Set([1, 2, 3, 4, 5
   return { lateAfter, grace, workDays, lateThreshold, isLate, dayOffReason, stateOf };
 }
 
+// ម៉ោងចេញតាម schedule ("08:00-17:00" => 17:00); Shift => null
+const SCHED_END = /^\d{2}:\d{2}-(\d{2}):(\d{2})$/;
+const LUNCH_MIN = Number(process.env.LUNCH_MIN) >= 0 && process.env.LUNCH_MIN !== undefined && process.env.LUNCH_MIN !== '' ? Number(process.env.LUNCH_MIN) : 60;
+const EARLY_GRACE_MIN = Number(process.env.EARLY_GRACE_MIN) || 0;
+function scheduleEnd(schedule) { const m = SCHED_END.exec(schedule || ''); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : null; }
+// ចេញមុនម៉ោង: មានម៉ោងចេញ ហើយមុនម៉ោងបញ្ចប់ schedule (កែប្រែបានដោយ EARLY_GRACE_MIN)
+function leftEarly(checkOut, schedule) {
+  const end = scheduleEnd(schedule); if (end === null || !checkOut) return false;
+  return toSec(checkOut) < end - EARLY_GRACE_MIN * 60;
+}
+// ម៉ោងធ្វើការសុទ្ធ (ម៉ោង) = ចេញ − ចូល, ដក LUNCH_MIN បើធ្វើលើស ៥ ម៉ោង
+function workedHours(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return 0;
+  let s = toSec(checkOut) - toSec(checkIn); if (s <= 0) return 0;
+  if (s > 5 * 3600) s -= LUNCH_MIN * 60;
+  return Math.round((s / 3600) * 100) / 100;
+}
+
 module.exports = {
+  scheduleEnd, leftEarly, workedHours,
   createRules, parseLateAfter, parseWorkDays, validDate, validMonth, weekday, addDays, lastDayOfMonth,
   toSec, fromSec, SCHEDULES, HMS,
 };

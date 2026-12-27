@@ -498,11 +498,11 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <a href="#dashboard" data-go="dashboard"><svg class="ico"><use href="#i-home"/></svg><span data-i18n="nDash">Dashboard</span></a>
       <a href="#attendance" data-go="attendance"><svg class="ico"><use href="#i-clock"/></svg><span data-i18n="nAtt">Attendance</span></a>
       <a href="#leave" data-go="leave"><svg class="ico"><use href="#i-cal"/></svg><span data-i18n="nLeave">Leave</span><span class="count" hidden>0</span></a>
+      <a href="#payroll" data-go="payroll"><svg class="ico"><use href="#i-brief"/></svg><span data-i18n="nPay">Payroll</span></a>
       <a href="#overtime" data-go="overtime"><svg class="ico"><use href="#i-clock"/></svg><span data-i18n="nOt">Overtime</span><span class="count" id="otCount" hidden>0</span></a>
       <a href="#team" data-go="team"><svg class="ico"><use href="#i-users"/></svg><span data-i18n="nTeam">Employees</span></a>
       <a href="#teams" data-go="teams"><svg class="ico"><use href="#i-brief"/></svg><span data-i18n="nTeams">Teams</span></a>
       <a href="#accounts" data-go="accounts"><svg class="ico"><use href="#i-shield"/></svg><span data-i18n="nAcc">Accounts</span></a>
-      <a href="#activity" data-go="activity"><svg class="ico"><use href="#i-list"/></svg><span data-i18n="nAct">Activity</span></a>
       <a href="#qr" data-go="qr"><svg class="ico"><use href="#i-qr"/></svg><span data-i18n="nQr">Office QR</span></a>
       <a href="#profile" data-go="profile"><svg class="ico"><use href="#i-user"/></svg><span data-i18n="nProf">Profile</span></a>
     </nav>
@@ -616,6 +616,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
           <div class="fld"><label for="f-en"><span data-i18n="lEn">Name in Latin</span><em>*</em></label><input class="inp" id="f-en" data-ph="phEn" placeholder="e.g. Chan Sokha"></div>
           <div class="fld"><label data-i18n="lGender">Gender</label><div class="opts"><label class="opt"><input type="radio" name="g" checked><span data-i18n="gM">Male</span></label><label class="opt"><input type="radio" name="g"><span data-i18n="gF">Female</span></label></div></div>
           <div class="fld"><label for="f-dob" data-i18n="lDob">Date of birth</label><input class="inp" id="f-dob" type="date"></div>
+          <div class="fld"><label for="f-salary" data-i18n="lSalary">Base salary (USD / month)</label><input class="inp" id="f-salary" type="number" min="0" step="0.01" placeholder="e.g. 300"></div>
           <div class="fld"><label for="f-nid" data-i18n="lNid">National ID number</label><input class="inp" id="f-nid" placeholder="0xxxxxxxx"></div>
           <div class="fld"><label for="f-phone"><span data-i18n="lPhone">Phone number</span><em>*</em></label><div class="inp-ic"><svg class="ico sm"><use href="#i-phone"/></svg><input class="inp" id="f-phone" placeholder="012 345 678"></div></div>
           <div class="fld full"><label for="f-mail" data-i18n="lMail">Email</label><div class="inp-ic"><svg class="ico sm"><use href="#i-mail"/></svg><input class="inp" id="f-mail" type="email" placeholder="name@company.com"></div></div>
@@ -671,8 +672,10 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 <section class="view" id="v-accounts">
   <div class="page-head">
     <div><h2 data-i18n="accH">Accounts</h2><p data-i18n="accP">Manage who can sign in, their role and password access.</p></div>
-    <div class="actions"><button class="btn" data-open="m-account"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="createAcc">Create account</span></button></div>
+    <div class="actions" id="accAct"><button class="btn" data-open="m-account"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="createAcc">Create account</span></button></div>
   </div>
+  <div class="seg" id="accTabs" style="margin-bottom:14px;display:inline-flex"></div>
+  <div id="accUsers">
   <div class="mini-stats">
     <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-shield"/></svg></span><span data-i18n="aTotal">Total accounts</span></div><div class="num"><b class="tnum">0</b></div><div class="foot" data-i18n="aTotalF"></div></div>
     <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-key"/></svg></span><span data-i18n="aAdm">Administrators</span></div><div class="num"><b class="tnum">0</b></div><div class="foot" data-i18n="aAdmF"></div></div>
@@ -689,11 +692,12 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
       <div class="tbl-foot"><span id="accCount"></span></div>
     </div>
     <div class="col">
-      <div class="card"><div class="card-h"><h2 data-i18n="recent">Recent sign-in activity</h2></div><div style="padding:6px 20px 16px"><a href="#activity" class="btn ghost" data-go="activity" style="width:100%;justify-content:center" data-i18n="actOpen">Open activity log</a></div></div>
       <div class="card"><div class="card-h"><h2 data-i18n="policy">Password policy</h2></div><div class="policy">
         <div><span data-i18n="pMin">Minimum length</span><b>8</b></div><div><span data-i18n="pMix">Maximum length</span><b>72</b></div><div><span data-i18n="pLock">Lock after</span><b data-i18n="pLockV">5 failed attempts</b></div></div></div>
     </div>
   </div>
+  </div>
+  <div id="v-activity" style="display:none"></div>
 </section>
 
 <!-- ================= PROFILE ================= -->
@@ -769,7 +773,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 <section class="view" id="v-leave"></section>
 <section class="view" id="v-qr"></section>
 <section class="view" id="v-overtime"></section>
-<section class="view" id="v-activity"></section>
+<section class="view" id="v-payroll"></section>
 <section class="view" id="v-teams"></section>
 
     </div>

@@ -9,7 +9,8 @@
     "reset-admin": "node scripts/reset-admin.js",
     "test": "node --test test/rules.test.js",
     "swap-employee-id": "node scripts/swap-employee-id.js",
-    "test:api": "node test/api.integration.js"
+    "test:api": "node test/api.integration.js",
+    "backup": "node scripts/backup.js"
   },
   "license": "ISC",
   "engines": {

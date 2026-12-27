@@ -4,7 +4,7 @@ const { SCHEDULES, validDate, validMonth } = require('./rules');
 module.exports = (app, db, ctx) => {
   const { wrap, adminOnly, httpError, createUser, dropPhoto, monthReport, today, USERNAME_RE } = ctx;
   const COLS = ['name', 'name_kh', 'position', 'email', 'phone', 'department_id', 'join_date', 'dob', 'national_id',
-    'address', 'gender', 'employment_type', 'work_schedule', 'emergency_name', 'emergency_relation', 'emergency_phone'];
+    'address', 'gender', 'employment_type', 'work_schedule', 'emergency_name', 'emergency_relation', 'emergency_phone', 'base_salary'];
   const MAXLEN = { name: 100, name_kh: 100, position: 100, email: 150, phone: 20, national_id: 20, address: 255,
     emergency_name: 100, emergency_relation: 30, emergency_phone: 20 };
   const ENUMS = { gender: ['M', 'F'], employment_type: ['Full-time', 'Part-time', 'Contract', 'Intern'], work_schedule: SCHEDULES };
@@ -19,6 +19,11 @@ module.exports = (app, db, ctx) => {
         if (MAXLEN[c] && v.length > MAXLEN[c]) throw httpError(400, `${c} is too long (max ${MAXLEN[c]})`, 'TOO_LONG');
         if (ENUMS[c] && !ENUMS[c].includes(v)) throw httpError(400, `Bad ${c}`, 'BAD_VALUE');
         if ((c === 'join_date' || c === 'dob') && !validDate(v)) throw httpError(400, `Bad date: ${c}`, 'BAD_DATE');
+        if (c === 'base_salary') {
+          v = Number(String(v).replace(/,/g, ''));
+          if (!Number.isFinite(v) || v < 0 || v > 1000000) throw httpError(400, 'Salary must be a number between 0 and 1,000,000', 'BAD_SALARY');
+          v = Math.round(v * 100) / 100;
+        }
         if (c === 'email' && !/^\S+@\S+\.\S+$/.test(v)) throw httpError(400, 'Email is not valid', 'BAD_EMAIL');
         if ((c === 'phone' || c === 'emergency_phone') && !/^[0-9+\-\s()]{6,20}$/.test(v)) throw httpError(400, 'Phone number is not valid', 'BAD_PHONE');
         if (c === 'department_id') {
@@ -121,7 +126,7 @@ module.exports = (app, db, ctx) => {
     const [[employee]] = await db.query(
       `SELECT e.*, d.name_en AS dept_en, d.name_kh AS dept_kh FROM employees e
        LEFT JOIN departments d ON d.id = e.department_id WHERE e.id = ?`, [id]);
-    delete employee.photo_path;
+    delete employee.photo_path; delete employee.base_salary; // ប្រាក់ខែ: Admin ប៉ុណ្ណោះ
     const [leave] = await db.query(
       "SELECT leave_type, start_date, end_date FROM leave_requests WHERE employee_id = ? AND status = 'Approved' AND YEAR(start_date) = YEAR(CURDATE())", [id]);
     const rep = await monthReport(month, { employeeId: id, withDays: true });

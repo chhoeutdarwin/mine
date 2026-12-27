@@ -1,5 +1,5 @@
 // វត្តមានតាមថ្ងៃ, ផ្ទាំង Dashboard, ចំណាត់ការ ៧ ថ្ងៃធ្វើការ, របាយការណ៍ប្រចាំខែ (JSON/CSV)
-const { validDate, validMonth, addDays, lastDayOfMonth } = require('./rules');
+const { validDate, validMonth, addDays, lastDayOfMonth, leftEarly, workedHours } = require('./rules');
 
 module.exports = (app, db, { wrap, adminOnly, isAdmin, rules, httpError, today, holidayMap, LATE_AFTER }) => {
   const START = 'COALESCE(e.join_date, DATE(e.created_at))'; // ថ្ងៃចាប់ផ្តើមធ្វើការ (បើគ្មាន join_date ប្រើថ្ងៃបង្កើត)
@@ -29,6 +29,7 @@ module.exports = (app, db, { wrap, adminOnly, isAdmin, rules, httpError, today, 
         check_in: r.check_in, check_out: r.check_out,
         check_in_method: r.check_in_method, check_in_dist: r.check_in_dist,
         check_out_method: r.check_out_method, check_out_dist: r.check_out_dist,
+        hours: workedHours(r.check_in, r.check_out), early: leftEarly(r.check_out, r.work_schedule),
         state: rules.stateOf({
           checkIn: r.check_in, markedAbsent: r.a_status === 'Absent', onLeave: !!r.on_leave,
           dayOff: !!reason, past, schedule: r.work_schedule,
@@ -73,7 +74,7 @@ module.exports = (app, db, { wrap, adminOnly, isAdmin, rules, httpError, today, 
       `SELECT e.id, e.name, e.name_kh, e.position, e.department_id, e.work_schedule, e.is_active, ${START} AS start_date
        FROM employees e ${employeeId ? 'WHERE e.id = ?' : ''} ORDER BY e.name`, employeeId ? [employeeId] : []);
     const [att] = await db.query(
-      'SELECT employee_id, work_date, check_in, status FROM attendance WHERE work_date BETWEEN ? AND ?', [first, last]);
+      'SELECT employee_id, work_date, check_in, check_out, status FROM attendance WHERE work_date BETWEEN ? AND ?', [first, last]);
     const [lv] = await db.query(
       "SELECT employee_id, start_date, end_date FROM leave_requests WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?", [last, first]);
     const attBy = new Map(), lvBy = new Map();
@@ -85,7 +86,7 @@ module.exports = (app, db, { wrap, adminOnly, isAdmin, rules, httpError, today, 
       const recs = attBy.get(e.id) || new Map(), leaves = lvBy.get(e.id) || [];
       if (!employeeId && !e.is_active && !recs.size) continue;          // អតីតបុគ្គលិកគ្មានប្រវត្តិក្នុងខែនេះ
       if (!employeeId && e.start_date > last && !recs.size) continue;   // មិនទាន់ចាប់ផ្តើម
-      const c = { present: 0, late: 0, onLeave: 0, absent: 0, pending: 0, extra: 0, expected: 0 };
+      const c = { present: 0, late: 0, onLeave: 0, absent: 0, pending: 0, extra: 0, expected: 0, hours: 0, early: 0, missedOut: 0 };
       const perDay = [];
       for (const d of days) {
         const rec = recs.get(d), off = dayOff.get(d);
@@ -95,6 +96,11 @@ module.exports = (app, db, { wrap, adminOnly, isAdmin, rules, httpError, today, 
           onLeave: leaves.some(l => l.start_date <= d && d <= l.end_date),
           dayOff: !!off, past: d < todayStr, schedule: e.work_schedule,
         });
+        if (rec && rec.check_in) {
+          c.hours += workedHours(rec.check_in, rec.check_out);
+          if (leftEarly(rec.check_out, e.work_schedule)) c.early++;
+          if (!rec.check_out && d < todayStr) c.missedOut++;
+        }
         if (withDays) perDay.push({ date: d, state });
         if (off) { if (state === 'Present' || state === 'Late') c.extra++; continue; } // ធ្វើការថ្ងៃឈប់ = បន្ថែម
         c.expected++;
@@ -109,6 +115,7 @@ module.exports = (app, db, { wrap, adminOnly, isAdmin, rules, httpError, today, 
         id: e.id, name: e.name, name_kh: e.name_kh, position: e.position, department_id: e.department_id,
         active: !!e.is_active, workingDays: c.expected, present: c.present, late: c.late, onLeave: c.onLeave,
         absent: c.absent, pending: c.pending, extra: c.extra,
+        hours: Math.round(c.hours * 10) / 10, early: c.early, missedOut: c.missedOut,
         rate: base > 0 ? Math.round(((c.present + c.late) / base) * 100) : null,
         ...(withDays ? { days: perDay } : {}),
       });
@@ -151,9 +158,9 @@ module.exports = (app, db, { wrap, adminOnly, isAdmin, rules, httpError, today, 
     if (req.query.format !== 'csv') return res.json(rep);
     // CSV: ដាក់ ' ពីមុខតម្លៃដែលចាប់ផ្តើមដោយ = + - @ ការពារ formula injection ក្នុង Excel
     const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    const head = ['ID', 'Name', 'Name (Khmer)', 'Position', 'Working days', 'On time', 'Late', 'On leave', 'Absent', 'Worked on day off', 'Attendance %'];
+    const head = ['ID', 'Name', 'Name (Khmer)', 'Position', 'Working days', 'On time', 'Late', 'On leave', 'Absent', 'Worked on day off', 'Attendance %', 'Hours worked', 'Left early', 'No check-out'];
     const lines = [head, ...rep.rows.map(r => ['ST-' + String(r.id).padStart(4, '0'), r.name, r.name_kh, r.position,
-      r.workingDays, r.present, r.late, r.onLeave, r.absent, r.extra, r.rate === null ? '' : r.rate])];
+      r.workingDays, r.present, r.late, r.onLeave, r.absent, r.extra, r.rate === null ? '' : r.rate, r.hours, r.early, r.missedOut])];
     res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="attendance-${month}.csv"` });
     res.send('\ufeff' + lines.map(l => l.map(cell).join(',')).join('\r\n'));
   }));
