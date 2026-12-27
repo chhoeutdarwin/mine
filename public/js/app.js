@@ -65,6 +65,8 @@ const RAW = new Map();   // 'ST-0001' => ជួរពេញពី server
 let me = {}, dash = null, leaves = [], users = [], office = {}, scanLogs = [], reviewRows = [], summary = null, cal = [], activity = [], former = [];
 let photos = new Map(), formPhoto = null, pendingPhoto = null, photoTarget = 'profile';
 let attDate = '', dayData = null, report = null, reportMonth = '';
+let empView = 'cards', empSort = 'name';
+try { empView = localStorage.getItem('empView') === 'table' ? 'table' : 'cards'; } catch (_) {}
 let leaveFilter = 'all', empF = 'all', empQ = '', deptF = '', accF = 'all', accQ = '';
 let editId = null, resetId = null, stopped = false;
 const STATE = { Present: 'ok', Late: 'late', 'On Leave': 'leave', Absent: 'absent', Pending: 'pending', 'Day Off': 'off' };
@@ -240,6 +242,24 @@ function renderTeam() {
   const q = empQ.toLowerCase();
   const rows = E.filter(e => (!q || (e.kh + e.en + e.id + e.pos[0] + e.ph).toLowerCase().includes(q)) && (deptF === '' || String(e.d) === deptF)
     && (empF === 'all' || (empF === 'leave' ? e.s === 'leave' : e.s !== 'leave')));
+  const cmp = { name: (x, y) => nameOf(x).localeCompare(nameOf(y), lang === 'km' ? 'km' : 'en'), id: (x, y) => x.num - y.num,
+    new: (x, y) => String(y.j).localeCompare(String(x.j)), old: (x, y) => String(x.j).localeCompare(String(y.j)) }[empSort] || (() => 0);
+  rows.sort(cmp);
+  $('#empCards').hidden = empView !== 'cards'; $('#empTbl').hidden = empView !== 'table';
+  $$('#empView button').forEach(b => b.classList.toggle('on', b.dataset.v === empView));
+  $('#empCards').innerHTML = rows.map(e => { const x = RAW.get(e.id) || {};
+    return `<article class="emp-card" data-x="view" data-id="${e.num}">
+      <span class="st">${e.s === 'leave' ? chip('leave') : chip(e.s)}</span>
+      <div class="top"><span class="av xl ${e.c}">${esc((nameOf(e) || '?').trim().charAt(0))}</span><div><h3>${esc(nameOf(e))}</h3><div class="sub">${esc(subOf(e))}</div></div></div>
+      <div class="tags"><span class="chip plain">${esc(e.id)}</span><span class="chip role">${t('d' + e.d)}</span>${x.employment_type ? `<span class="chip plain">${esc(x.employment_type)}</span>` : ''}</div>
+      <div class="info">
+        <div>${ico('brief')}<span>${esc(e.pos[0] || '—')}</span></div>
+        <div>${ico('phone')}${e.ph !== '—' ? `<a href="tel:${esc(e.ph.replace(/[^0-9+]/g, ''))}" data-stop><span>${esc(e.ph)}</span></a>` : '<span>—</span>'}</div>
+        ${x.email ? `<div>${ico('mail')}<a href="mailto:${esc(x.email)}" data-stop><span>${esc(x.email)}</span></a></div>` : ''}
+        <div>${ico('cal')}<span>${L('Joined', 'ចូលធ្វើការ')} ${esc(e.j)}</span></div>
+      </div>
+      <div class="foot"><small>${e.i && e.i !== '—' ? L('In ', 'ចូល ') + esc(e.i) : ''}</small><span class="row-act"><button class="mini" data-x="edit" data-id="${e.num}" aria-label="${t('editProf')}" title="${t('editProf')}">${ico('edit')}</button><button class="mini del" data-x="del" data-id="${e.num}" aria-label="${t('delOk2')}" title="${t('delOk2')}">${ico('trash')}</button></span></div>
+    </article>`; }).join('') || `<p class="empty" style="grid-column:1/-1;text-align:center;padding:28px">—</p>`;
   $('#empRows').innerHTML = rows.map((e, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td>${person(e)}</td><td class="tnum" style="color:var(--muted)">${e.id}</td><td>${esc(e.pos[0])}</td><td>${t('d' + e.d)}</td><td class="tnum">${esc(e.ph)}</td><td class="tnum">${esc(e.j)}</td>
     <td>${e.s === 'leave' ? chip('leave') : `<span class="chip ok">${t('st_active')}</span>`}</td>
     <td class="r"><span class="row-act"><button class="mini" data-x="view" data-id="${e.num}" aria-label="${t('nProf')}" title="${t('nProf')}">${ico('eye')}</button><button class="mini" data-x="edit" data-id="${e.num}" aria-label="${t('editProf')}" title="${t('editProf')}">${ico('edit')}</button><button class="mini del" data-x="del" data-id="${e.num}" aria-label="${t('delOk2')}" title="${t('delOk2')}">${ico('trash')}</button></span></td></tr>`).join('')
@@ -842,6 +862,9 @@ $('#btnExportEmp').onclick = exportEmployees;
 $('#gSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { empQ = $('#empSearch').value = e.target.value; renderTeam(); go('team'); } });
 $('#empSearch').oninput = e => { empQ = e.target.value; renderTeam(); };
 $('#deptSel').onchange = e => { deptF = e.target.value; renderTeam(); };
+$('#empSort').onchange = e => { empSort = e.target.value; renderTeam(); };
+$('#empView').onclick = e => { const b = e.target.closest('button'); if (!b) return; empView = b.dataset.v; try { localStorage.setItem('empView', empView); } catch (_) {} renderTeam(); };
+$('#empCards').addEventListener('click', e => { if (e.target.closest('[data-stop]')) e.stopPropagation(); }, true);
 $('#empSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; empF = b.dataset.f; $$('#empSeg button').forEach(x => x.classList.toggle('on', x === b)); renderTeam(); };
 $('#accSearch').oninput = e => { accQ = e.target.value; renderAcc(); };
 $('#accSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; accF = b.dataset.f; $$('#accSeg button').forEach(x => x.classList.toggle('on', x === b)); renderAcc(); };
