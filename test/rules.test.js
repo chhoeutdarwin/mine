@@ -79,3 +79,25 @@ test('date helpers', () => {
   assert.equal(R.lastDayOfMonth('2028-02'), '2028-02-29');
   assert.equal(R.lastDayOfMonth('2026-12'), '2026-12-31');
 });
+
+test('worked hours and early leave', () => {
+  assert.equal(R.workedHours('08:00:00', '17:00:00'), 8);   // ដក ១ ម៉ោងសម្រាក
+  assert.equal(R.workedHours('08:00:00', '12:00:00'), 4);   // ក្រោម ៥ ម៉ោង មិនដក
+  assert.equal(R.workedHours('08:00:00', null), 0);
+  assert.equal(R.leftEarly('16:59:59', '08:00-17:00'), true);
+  assert.equal(R.leftEarly('17:00:00', '08:00-17:00'), false);
+  assert.equal(R.leftEarly(null, '08:00-17:00'), false);
+  assert.equal(R.leftEarly('10:00:00', 'Shift'), false);
+});
+
+test('payroll math', () => {
+  const { compute } = require('../src/payroll');
+  const r = compute({ salary: 300, fullDays: 26, absent: 1, unpaid: 0.5, otWeighted: 4 });
+  assert.deepEqual(r, { daily: 11.54, hourly: 1.44, deduction: 17.31, otPay: 5.77, net: 288.46 });
+  assert.equal(compute({ salary: null, fullDays: 26 }), null);
+  // មាតុភាព ១០ ថ្ងៃ ៥០% : 300/26×10×0.5 = 57.69
+  assert.equal(compute({ salary: 300, fullDays: 26, maternity: 10 }).deduction, 57.69);
+  // ចូលធ្វើការពាក់កណ្ដាលខែ: មុនចូល ១០ ថ្ងៃ
+  assert.equal(compute({ salary: 260, fullDays: 26, notEmployed: 10 }).net, 160);
+  assert.equal(compute({ salary: 100, fullDays: 26, absent: 99 }).net, 0); // មិនអវិជ្ជមាន
+});

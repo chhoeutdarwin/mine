@@ -104,7 +104,10 @@ const adminOnly = (req, res, next) =>
 const requireRole = (...roles) => (req, res, next) =>
   roles.includes(req.user.role) ? next() : res.status(403).json({ error: 'Forbidden' });
 
-const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'];
+const LEAVE_TYPES = ['Annual', 'Sick', 'Special', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'];
+const SPECIAL_TYPES = ['Special', 'Wedding', 'Bereavement']; // ច្បាប់ពិសេស (ពិធីមង្គលការ/មរណភាពក្នុងគ្រួសារ) ចែករំលែកកូតា ៧ ថ្ងៃ/ឆ្នាំ
+const SPECIAL_DAYS = Number(process.env.LEAVE_SPECIAL_DAYS) || 7;
+const MATERNITY_DAYS = Number(process.env.LEAVE_MATERNITY_DAYS) || 90; // ថ្ងៃប្រតិទិន
 const LEAVE_ANNUAL_DAYS = Number(process.env.LEAVE_ANNUAL_DAYS) || 18; // ច្បាប់ប្រចាំឆ្នាំ (ថ្ងៃធ្វើការ) បើមិនមានក្នុង leave_balances
 const LEAVE_BACKDATE_DAYS = Number(process.env.LEAVE_BACKDATE_DAYS) || 7; // ច្បាប់ឈឺ អាចសុំថយក្រោយបានប៉ុន្មានថ្ងៃ
 const SICK_CERT_FROM_DAYS = Number(process.env.SICK_CERT_FROM_DAYS) || 2; // ច្បាប់ឈឺលើសពីចំនួនថ្ងៃនេះ ត្រូវមានរូបលិខិតពេទ្យ
@@ -664,7 +667,7 @@ app.get('/api/leave-balances', adminOnly, wrap(async (req, res) => {
   for (const e of emps) {
     const bal = await annualBalance(e.id, year);
     const [[sk]] = await db.query("SELECT COALESCE(SUM(COALESCE(days, DATEDIFF(end_date, start_date) + 1)),0) AS d FROM leave_requests WHERE employee_id = ? AND leave_type = 'Sick' AND status = 'Approved' AND YEAR(start_date) = ?", [e.id, year]);
-    out.push({ employee_id: e.id, name: e.name, name_kh: e.name_kh, ...bal, sickUsed: Number(sk.d) });
+    out.push({ employee_id: e.id, name: e.name, name_kh: e.name_kh, ...bal, special: await poolBalance(e.id, year, 'Special'), sickUsed: Number(sk.d) });
   }
   res.json({ year, defaultDays: LEAVE_ANNUAL_DAYS, rows: out });
 }));
@@ -684,19 +687,29 @@ async function leaveDays(start, end, half) {
   for (let d = start; d <= end; d = R.addDays(d, 1)) if (!rules.dayOffReason(d, hol)) n++;
   return half && start === end && n === 1 ? 0.5 : n;
 }
-async function annualBalance(empId, year) {
-  const [[b]] = await db.query('SELECT total_days FROM leave_balances WHERE employee_id = ? AND year = ? AND leave_type = ?', [empId, year, 'Annual']);
-  const total = b ? Number(b.total_days) : LEAVE_ANNUAL_DAYS;
+// កូតាច្បាប់ (Annual / Special) តាមច្បាប់ការងារ: Annual ១៨ ថ្ងៃ + ១ ថ្ងៃរៀងរាល់ ៣ ឆ្នាំនៃអតីតភាពការងារ; Special ៧ ថ្ងៃ
+async function poolBalance(empId, year, key) {
+  const types = key === 'Special' ? SPECIAL_TYPES : ['Annual'];
+  const [[b]] = await db.query('SELECT total_days FROM leave_balances WHERE employee_id = ? AND year = ? AND leave_type = ?', [empId, year, key]);
+  let bonus = 0;
+  if (key === 'Annual') {
+    const [[e]] = await db.query('SELECT join_date FROM employees WHERE id = ?', [empId]);
+    const jd = e && e.join_date ? new Date(e.join_date) : null;
+    if (jd && !isNaN(jd)) bonus = Math.max(0, Math.floor((year - jd.getFullYear()) / 3));
+  }
+  const total = b ? Number(b.total_days) : (key === 'Special' ? SPECIAL_DAYS : LEAVE_ANNUAL_DAYS + bonus);
   const [[u]] = await db.query(
     `SELECT COALESCE(SUM(COALESCE(days, DATEDIFF(end_date, start_date) + 1)), 0) AS used,
             COALESCE(SUM(CASE WHEN status = 'Approved' THEN COALESCE(days, DATEDIFF(end_date, start_date) + 1) END), 0) AS approved
-     FROM leave_requests WHERE employee_id = ? AND leave_type = 'Annual' AND status <> 'Rejected' AND YEAR(start_date) = ?`, [empId, year]);
-  return { year, total, used: Number(u.used), approved: Number(u.approved), pending: Number(u.used) - Number(u.approved), remaining: Math.max(0, total - Number(u.used)) };
+     FROM leave_requests WHERE employee_id = ? AND leave_type IN (${types.map(() => '?').join(',')}) AND status <> 'Rejected' AND YEAR(start_date) = ?`, [empId, ...types, year]);
+  return { year, total, bonus: b ? 0 : bonus, used: Number(u.used), approved: Number(u.approved), pending: Number(u.used) - Number(u.approved), remaining: Math.max(0, total - Number(u.used)) };
 }
+const annualBalance = (empId, year) => poolBalance(empId, year, 'Annual');
 app.get('/api/leave-balance', wrap(async (req, res) => {
   const empId = isAdmin(req) ? Number(req.query.employee_id) : req.user.employeeId;
   if (!empId) throw httpError(400, 'Employee required', 'MISSING');
-  res.json(await annualBalance(empId, Number((await today()).slice(0, 4))));
+  const y = Number((await today()).slice(0, 4));
+  res.json({ ...(await annualBalance(empId, y)), special: await poolBalance(empId, y, 'Special'), maternityDays: MATERNITY_DAYS });
 }));
 app.get('/api/leaves', wrap(async (req, res) => {
   const admin = isAdmin(req);
@@ -732,7 +745,9 @@ app.post('/api/leaves', wrap(async (req, res) => {
   const rel = ['Family', 'Friend', 'Colleague', 'Supervisor', 'Other'].includes(b.guarantor_relation) ? b.guarantor_relation : null;
   const gName = txt(b.guarantor_name, 100), gPhone = tel(b.guarantor_phone);
   const half = ['AM', 'PM'].includes(b.half_day) && b.start_date === b.end_date ? b.half_day : null;
-  const days = await leaveDays(b.start_date, b.end_date, !!half);
+  const calDays = Math.round((new Date(b.end_date) - new Date(b.start_date)) / 864e5) + 1;
+  if (type === 'Maternity' && calDays > MATERNITY_DAYS) throw httpError(400, `Maternity leave is at most ${MATERNITY_DAYS} days`, 'TOO_LONG');
+  const days = type === 'Maternity' ? calDays : await leaveDays(b.start_date, b.end_date, !!half); // លំហែមាតុភាពរាប់ថ្ងៃប្រតិទិន
   if (days === 0) throw httpError(400, 'Those dates are a weekend or public holiday — no working days to take off', 'NO_WORKING_DAYS');
   const todayStr = await today();
   if (!isAdmin(req)) {
@@ -748,6 +763,10 @@ app.post('/api/leaves', wrap(async (req, res) => {
   if (type === 'Annual') {
     const bal = await annualBalance(empId, Number(b.start_date.slice(0, 4)));
     if (days > bal.remaining) throw httpError(400, `Not enough annual leave: ${bal.remaining} day(s) left this year, you asked for ${days}`, 'NO_BALANCE');
+  }
+  if (SPECIAL_TYPES.includes(type)) {
+    const sp = await poolBalance(empId, Number(b.start_date.slice(0, 4)), 'Special');
+    if (days > sp.remaining) throw httpError(400, `Not enough special leave: ${sp.remaining} day(s) left this year, you asked for ${days}`, 'NO_BALANCE');
   }
   if (!isAdmin(req) && days > GUARANTOR_FROM_DAYS && (!gName || !gPhone))
     throw httpError(400, `Leave longer than ${GUARANTOR_FROM_DAYS} days needs a guarantor (name and phone)`, 'GUARANTOR_REQUIRED');

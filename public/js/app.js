@@ -67,7 +67,7 @@ let photos = new Map(), formPhoto = null, pendingPhoto = null, photoTarget = 'pr
 let attDate = '', dayData = null, report = null, reportMonth = '';
 let empView = 'cards', empSort = 'name';
 try { empView = localStorage.getItem('empView') === 'table' ? 'table' : 'cards'; } catch (_) {}
-let leaveFilter = 'all', empF = 'all', empQ = '', deptF = '', accF = 'all', accQ = '';
+let leaveTypeF = 'all', leaveFilter = 'all', empF = 'all', empQ = '', deptF = '', accF = 'all', accQ = '';
 let editId = null, resetId = null, stopped = false;
 const STATE = { Present: 'ok', Late: 'late', 'On Leave': 'leave', Absent: 'absent', Pending: 'pending', 'Day Off': 'off' };
 const TYPES = ['Full-time', 'Part-time', 'Contract', 'Intern'], SCHED = ['08:00-17:00', '09:00-18:00', 'Shift'], REL = ['Parent', 'Spouse', 'Sibling', 'Other'];
@@ -429,7 +429,7 @@ function exportEmployees() {
 
 /* ---------- 12. ច្បាប់ ---------- */
 function drawLeave() {
-  const list = leaves.filter(l => leaveFilter === 'all' || l.status === leaveFilter);
+  const list = leaves.filter(l => (leaveFilter === 'all' || l.status === leaveFilter) && (leaveTypeF === 'all' || l.leave_type === leaveTypeF));
   const stName = { Pending: t('lvPending'), Approved: t('lvApproved'), Rejected: t('lvRejected') };
   const stCls = { Pending: 'late', Approved: 'ok', Rejected: 'absent' };
   const today = dash ? dash.today : ymd(new Date());
@@ -440,19 +440,20 @@ function drawLeave() {
   $('#v-leave').innerHTML = `<div class="page-head"><div><h2>${t('t_leave')}</h2><p>${t('s_leave')}</p></div></div>
     <div class="card"><div class="toolbar">
       <select class="sel" id="lv-e">${E.map(e => `<option value="${e.num}">${esc(nameOf(e))}</option>`).join('')}</select>
-      <select class="sel" id="lv-t">${['Annual', 'Sick', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'].map(x => `<option value="${x}">${leaveName(x)}</option>`).join('')}</select>
+      <select class="sel" id="lv-t">${['Annual', 'Sick', 'Special', 'Unpaid', 'Wedding', 'Maternity', 'Bereavement', 'Other'].map(x => `<option value="${x}">${leaveName(x)}</option>`).join('')}</select>
       <input class="inp" style="width:160px" type="date" id="lv-a" value="${today}"><input class="inp" style="width:160px" type="date" id="lv-b" value="${today}">
       <select class="sel" id="lv-h" title="${L('Half day (single date only)', 'កន្លះថ្ងៃ (តែមួយថ្ងៃ)')}"><option value="">${L('Full day', 'ពេញថ្ងៃ')}</option><option value="AM">${L('Morning', 'ព្រឹក')}</option><option value="PM">${L('Afternoon', 'រសៀល')}</option></select>
       <input class="inp" style="width:220px;flex:1" id="lv-r" maxlength="200" placeholder="${t('phReason')}"><button class="btn" data-x="leave">${t('lvReq')}</button></div></div>
-    <div class="card"><div class="toolbar"><div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${leaveFilter === f ? 'on' : ''}" data-x="lvfilter" data-id="${f}">${f === 'all' ? t('lvAll') : stName[f]}</button>`).join('')}</div></div>
+    <div class="card"><div class="toolbar"><div class="seg">${['all', 'Pending', 'Approved', 'Rejected'].map(f => `<button class="${leaveFilter === f ? 'on' : ''}" data-x="lvfilter" data-id="${f}">${f === 'all' ? t('lvAll') : stName[f]}</button>`).join('')}</div>
+      <div class="seg" title="${L('Leave type', 'ប្រភេទច្បាប់')}">${['all', 'Annual', 'Sick', 'Special', 'Maternity', 'Unpaid', 'Other'].map(f => `<button class="${leaveTypeF === f ? 'on' : ''}" data-x="lvtype" data-id="${f}">${f === 'all' ? L('All types', 'គ្រប់ប្រភេទ') : leaveName(f)}</button>`).join('')}</div></div>
       <div class="tbl-wrap"><table><thead><tr><th>${t('thNo')}</th><th>${t('thEmp')}</th><th>${t('thType')}</th><th>${t('thDates')}</th><th>${L('Days', 'ថ្ងៃ')}</th><th>${t('thReason')}</th><th>${t('thStatus')}</th><th></th></tr></thead>
       <tbody>${list.map(row).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">${t('noRows')}</td></tr>`}</tbody></table></div></div>
-    <div class="card" style="margin-top:16px"><div class="card-h"><h2>${L('Annual leave balances', 'សមតុល្យច្បាប់ប្រចាំឆ្នាំ')} ${leaveBal ? leaveBal.year : ''}</h2><span class="hint grow">${L('Default', 'លំនាំដើម')} ${leaveBal ? leaveBal.defaultDays : 18} ${L('days', 'ថ្ងៃ')} · ${L('edit a number and press Save', 'កែលេខ រួចចុចរក្សាទុក')}</span></div>
-      <div class="tbl-wrap"><table style="min-width:620px"><thead><tr><th>#</th><th>${t('thEmp')}</th><th>${L('Allowance', 'ថ្ងៃអនុញ្ញាត')}</th><th>${L('Used', 'បានប្រើ')}</th><th>${L('Pending', 'រង់ចាំ')}</th><th>${L('Remaining', 'នៅសល់')}</th><th>${L('Sick used', 'ឈឺបានប្រើ')}</th><th></th></tr></thead>
+    <div class="card" style="margin-top:16px"><div class="card-h" style="padding-bottom:14px"><h2>${L('Annual leave balances', 'សមតុល្យច្បាប់ប្រចាំឆ្នាំ')} ${leaveBal ? leaveBal.year : ''}</h2><span class="hint grow">${L('Default', 'លំនាំដើម')} ${leaveBal ? leaveBal.defaultDays : 18} ${L('days (+1 per 3 years of service) · special 7 days · maternity 90 days', 'ថ្ងៃ (+១ ថ្ងៃរៀងរាល់ ៣ ឆ្នាំ) · ពិសេស ៧ ថ្ងៃ · លំហែមាតុភាព ៩០ ថ្ងៃ')} · ${L('edit a number and press Save', 'កែលេខ រួចចុចរក្សាទុក')}</span></div>
+      <div class="tbl-wrap"><table style="min-width:700px"><thead><tr><th>#</th><th>${t('thEmp')}</th><th>${L('Allowance', 'ថ្ងៃអនុញ្ញាត')}</th><th>${L('Used', 'បានប្រើ')}</th><th>${L('Pending', 'រង់ចាំ')}</th><th>${L('Remaining', 'នៅសល់')}</th><th>${L('Special left', 'ពិសេសនៅសល់')}</th><th>${L('Sick used', 'ឈឺបានប្រើ')}</th><th></th></tr></thead>
       <tbody>${(leaveBal ? leaveBal.rows : []).map((r, i) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${i + 1}</td><td><b>${esc(lang === 'km' ? r.name_kh || r.name : r.name)}</b></td>
         <td><input class="inp" type="number" min="0" max="120" step="0.5" id="bal-${r.employee_id}" value="${r.total}" style="width:90px"></td>
-        <td class="tnum">${r.approved}</td><td class="tnum">${r.pending}</td><td class="tnum"><b>${r.remaining}</b></td><td class="tnum">${r.sickUsed}</td>
-        <td class="r"><button class="btn ghost sm" data-x="balsave" data-id="${r.employee_id}">${L('Save', 'រក្សាទុក')}</button></td></tr>`).join('') || `<tr><td colspan="8" class="empty" style="text-align:center;padding:24px">—</td></tr>`}</tbody></table></div></div>`;
+        <td class="tnum">${r.approved}</td><td class="tnum">${r.pending}</td><td class="tnum"><b>${r.remaining}</b>${r.bonus ? ` <small style="color:var(--muted)">(+${r.bonus} ${L('seniority', 'អតីតភាព')})</small>` : ''}</td><td class="tnum">${r.special ? r.special.remaining + ' / ' + r.special.total : '—'}</td><td class="tnum">${r.sickUsed}</td>
+        <td class="r"><button class="btn ghost sm" data-x="balsave" data-id="${r.employee_id}">${L('Save', 'រក្សាទុក')}</button></td></tr>`).join('') || `<tr><td colspan="9" class="empty" style="text-align:center;padding:24px">—</td></tr>`}</tbody></table></div></div>`;
 }
 
 /* ---------- 13. គណនី ---------- */
@@ -551,7 +552,7 @@ function renderActivity() {
   const today = list.filter(a => actDay(a) === day);
   const stat = (ic, cls, lb, n, ft) => `<div class="card stat"><div class="top"><span class="ic ${cls}">${ico(ic, 'ico')}</span><span>${lb}</span></div><div class="num"><b class="tnum">${n}</b></div><div class="foot">${ft}</div></div>`;
   const users24 = new Set(list.filter(a => a.action === 'login' && Date.now() - new Date(String(a.created_at).replace(' ', 'T')) < 864e5).map(a => a.username)).size;
-  v.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn ghost" data-x="actcsv">${ico('dl')}<span>${L('Export CSV', 'ទាញយក CSV')}</span></button></div>
+  v.innerHTML = `<div style="display:flex;justify-content:flex-end"><button class="btn ghost" data-x="actcsv">${ico('dl')}<span>${L('Export CSV', 'ទាញយក CSV')}</span></button></div>
     ${actTab === 'audit' ? '' : `<div class="act-stats">
       ${stat('check', '', L('Sign-ins today', 'ចូលប្រើថ្ងៃនេះ'), today.filter(a => a.action === 'login').length, L('Successful', 'ជោគជ័យ'))}
       ${stat('alert', 'd', L('Failed today', 'ចូលខុសថ្ងៃនេះ'), today.filter(a => a.action === 'failed').length, L('Wrong password attempts', 'ព្យាយាមខុសពាក្យសម្ងាត់'))}
@@ -652,7 +653,7 @@ function drawPayroll() {
     </div>
     <div class="card"><div class="tbl-wrap"><table style="min-width:900px"><thead><tr><th>#</th><th>${t('thEmp')}</th><th>${L('Base salary', 'ប្រាក់ខែគោល')}</th><th>${L('Absent', 'អវត្តមាន')}</th><th>${L('Unpaid leave', 'ច្បាប់គ្មានប្រាក់')}</th><th>${L('Deduction', 'កាត់')}</th><th>${L('OT hours', 'ម៉ោងថែម')}</th><th>${L('OT pay', 'ប្រាក់ថែម')}</th><th>${L('Net pay', 'សរុបទទួល')}</th></tr></thead><tbody>
       ${p ? p.rows.map((r, n) => `<tr><td class="tnum" style="color:var(--muted);width:44px">${n + 1}</td><td><b>${esc(lang === 'km' ? r.name_kh || r.name : r.name)}</b><br><small style="color:var(--muted)">${esc(r.position || '')}</small></td>
-        <td class="tnum">${usd(r.salary)}</td><td class="tnum">${r.absent}${r.notEmployed ? ` <small style="color:var(--muted)">(+${r.notEmployed} ${L('before joining', 'មុនចូល')})</small>` : ''}</td><td class="tnum">${r.unpaid}</td>
+        <td class="tnum">${usd(r.salary)}</td><td class="tnum">${r.absent}${r.notEmployed ? ` <small style="color:var(--muted)">(+${r.notEmployed} ${L('before joining', 'មុនចូល')})</small>` : ''}</td><td class="tnum">${r.unpaid}${r.maternity ? ` <small style="color:var(--muted)">(+${r.maternity} ${L('maternity, 50%', 'មាតុភាព ៥០%')})</small>` : ''}</td>
         <td class="tnum" style="color:var(--danger-ink)">${r.deduction ? '−' + usd(r.deduction) : usd(r.deduction)}</td><td class="tnum">${r.otHours}${r.otHours ? ` <small style="color:var(--muted)">(${r.otWeighted})</small>` : ''}</td><td class="tnum">${usd(r.otPay)}</td><td class="tnum"><b>${usd(r.net)}</b></td></tr>`).join('') || `<tr><td colspan="9" class="empty" style="text-align:center;padding:28px">${t('noRows')}</td></tr>` : `<tr><td colspan="9" class="empty" style="text-align:center;padding:28px">…</td></tr>`}
       </tbody></table></div></div>
     <p class="hint" style="margin:12px 4px">${L(`Daily pay = base salary ÷ ${p ? p.fullDays : '—'} working days this month · hourly = daily ÷ ${p ? p.hoursPerDay : 8} h. Tax and NSSF are not included.`, `ប្រាក់ក្នុងមួយថ្ងៃ = ប្រាក់ខែគោល ÷ ${p ? p.fullDays : '—'} ថ្ងៃធ្វើការក្នុងខែ · ម៉ោង = ថ្ងៃ ÷ ${p ? p.hoursPerDay : 8} ម៉ោង។ មិនរួមបញ្ចូលពន្ធ និង NSSF។`)}</p>`;
@@ -855,6 +856,7 @@ const actions = {
   },
   balsave: id => { const el = $('#bal-' + id); run(() => api('/api/leave-balances', 'PUT', { employee_id: Number(id), year: leaveBal.year, total_days: Number(el.value) }).then(async r => { leaveBal = await api('/api/leave-balances'); return r; })); },
   payhide: () => { payHide = !payHide; drawPayroll(); },
+  lvtype: f => { leaveTypeF = f; withForms(drawLeave); },
   lvfilter: f => { leaveFilter = f; withForms(drawLeave); },
   leave: () => {
     const a = $('#lv-a').value, b = $('#lv-b').value;

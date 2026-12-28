@@ -331,6 +331,13 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
 .notif .none{padding:26px 16px;text-align:center;color:var(--muted)}
 .act-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
 @media (max-width:760px){.act-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.toolbar .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.toolbar .seg::-webkit-scrollbar{display:none}
+.seg button{white-space:nowrap}
+a.btn{text-decoration:none}
+@media (max-width:700px){#lv-r{flex:1 1 100%!important}.toolbar>.inp,.toolbar>.sel,.toolbar>.btn{flex:1 1 130px;width:auto!important;min-width:0}}
+.acc-sub{display:flex;flex-direction:column;gap:20px}
+#accTabs{align-self:flex-start}
 .acc-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 .mini-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .act{display:flex;gap:12px;padding:12px 20px;border-top:1px solid var(--line);align-items:flex-start}
@@ -674,8 +681,8 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     <div><h2 data-i18n="accH">Accounts</h2><p data-i18n="accP">Manage who can sign in, their role and password access.</p></div>
     <div class="actions" id="accAct"><button class="btn" data-open="m-account"><svg class="ico sm"><use href="#i-plus"/></svg><span data-i18n="createAcc">Create account</span></button></div>
   </div>
-  <div class="seg" id="accTabs" style="margin-bottom:14px;display:inline-flex"></div>
-  <div id="accUsers">
+  <div class="seg" id="accTabs"></div>
+  <div id="accUsers" class="acc-sub">
   <div class="mini-stats">
     <div class="card stat"><div class="top"><span class="ic"><svg class="ico"><use href="#i-shield"/></svg></span><span data-i18n="aTotal">Total accounts</span></div><div class="num"><b class="tnum">0</b></div><div class="foot" data-i18n="aTotalF"></div></div>
     <div class="card stat"><div class="top"><span class="ic i"><svg class="ico"><use href="#i-key"/></svg></span><span data-i18n="aAdm">Administrators</span></div><div class="num"><b class="tnum">0</b></div><div class="foot" data-i18n="aAdmF"></div></div>
@@ -697,7 +704,7 @@ textarea.inp{height:auto;min-height:76px;padding:10px 12px;resize:vertical}
     </div>
   </div>
   </div>
-  <div id="v-activity" style="display:none"></div>
+  <div id="v-activity" class="acc-sub" style="display:none"></div>
 </section>
 
 <!-- ================= PROFILE ================= -->
